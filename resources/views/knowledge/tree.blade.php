@@ -2,6 +2,7 @@
     @foreach ($nodes as $node)
         @php
             $children = $byParent->get($node->id, collect());
+            $groupNames = $node->groups->implode('name', ', ');
             $statusLabel = null;
             if ($editing && $article?->id === $node->id) {
                 $statusLabel = $node->shared ? 'Édition en cours · La version publiée reste visible' : 'Édition en cours';
@@ -9,7 +10,7 @@
                 $statusLabel = 'Article publié · Vous avez un brouillon';
             }
         @endphp
-        <li data-node="{{ $node->id }}" data-space="{{ (int) $node->shared }}" @if ($node->groups_exists) data-restricted @endif>
+        <li data-node="{{ $node->id }}" data-space="{{ (int) $node->shared }}" @if ($groupNames !== '') data-restricted @endif>
             <div class="tree-row d-flex align-items-center gap-1">
                 @if (!$node->shared || $canPublish)
                     <button type="button" class="btn btn-sm px-1 border-0 tree-grip" data-move="{{ route('knowledge.reorder', $node) }}"
@@ -32,10 +33,14 @@
                 @if ($statusLabel)
                     <i class="far fa-pen-to-square small text-warning-emphasis" role="img" title="{{ $statusLabel }}" aria-label="{{ $statusLabel }}"></i>
                 @elseif ($node->shared)
-                    <i class="far fa-circle-check small text-success-emphasis" role="img" title="Article publié" aria-label="Article publié"></i>
+                    <i class="far fa-check small text-success-emphasis" role="img" title="Article publié" aria-label="Article publié"></i>
                 @endif
-                @if ($node->groups_exists)
-                    <i class="far fa-lock small text-body-secondary" title="Lecture réservée à certains groupes" aria-label="Lecture restreinte"></i>
+                @if ($node->shared)
+                    <span class="tree-access small text-body-secondary">
+                        @if ($groupNames !== '')
+                            <i class="far fa-lock" role="img" title="Groupes : {{ $groupNames }}" aria-label="Groupes autorisés · {{ $groupNames }}"></i>
+                        @endif
+                    </span>
                 @endif
                 @if (!$node->shared || $canPublish)
                     <a class="tree-add btn btn-sm text-body-secondary px-1 fs-6" href="{{ route('knowledge.create', ['parent'=>$node->id]) }}"

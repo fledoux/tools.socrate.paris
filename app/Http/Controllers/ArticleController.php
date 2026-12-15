@@ -10,6 +10,7 @@ use App\Services\ArticleContent;
 use App\Services\ArticleDrafts;
 use App\Services\ArticleImages;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,8 @@ class ArticleController extends Controller
             $draft = ArticleDrafts::ownedBy($user)->where('article_id', $article->id)->first();
         }
         $visible = Article::visibleTo($user);
-        $nodes = (clone $visible)->select(['id', 'title', 'parent_id', 'shared', 'updated_at'])->withExists('groups')
+        $nodes = (clone $visible)->select(['id', 'title', 'parent_id', 'shared', 'updated_at'])
+            ->with(['groups' => fn (BelongsToMany $query): BelongsToMany => $query->select('groups.id', 'groups.name')->orderBy('groups.name')])
             ->orderBy('position')->orderBy('title')->orderBy('id')->get()->keyBy('id');
         $path = collect();
         $parent = $nodes->get($draft ? $draft->parent_id : $request->integer('parent'));

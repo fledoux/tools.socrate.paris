@@ -23,6 +23,7 @@
         #article-tree .btn, .tree-row > span { display:inline-flex; align-items:center; justify-content:center; line-height:1 }
         #article-tree .btn { min-height:2rem }
         .tree-row .tree-link { min-width:0 }
+        .tree-row > i, .tree-row .tree-access { flex:0 0 1.25em }
         .tree-row[data-drop="inside"], [data-drop="root"] { background:var(--bs-primary-bg-subtle); outline:1px solid var(--bs-primary) }
         .tree-row[data-drop="before"] { box-shadow:0 -3px var(--bs-primary) }
         .tree-row[data-drop="after"] { box-shadow:0 3px var(--bs-primary) }

@@ -364,7 +364,8 @@ class ArticleControllerTest extends TestCase
         Storage::fake('local');
         $admin = $this->admin();
         [$reader, $outsider] = User::factory()->count(2)->create();
-        [$group, $second] = Group::factory()->count(2)->create(['knowledge_only' => true]);
+        $group = Group::factory()->create(['knowledge_only' => true, 'name' => 'Support & réseau']);
+        $second = Group::factory()->create(['knowledge_only' => true, 'name' => 'Direction']);
         $second->users()->attach($reader);
         $this->actingAs($admin)->get(route('knowledge.create', ['shared' => 1]))->assertSeeText('Tous')->assertSeeText($group->name);
         $this->post(route('knowledge.store'), [
@@ -381,10 +382,13 @@ class ArticleControllerTest extends TestCase
         ])->assertSessionHasNoErrors();
         $child = Article::where('parent_id', $parent->id)->firstOrFail();
         $this->get(route('knowledge.show', $child))->assertOk();
-        $this->actingAs($reader)->get(route('knowledge.show', $child))->assertOk()->assertSeeText('Dossier réservé');
+        $this->actingAs($reader)->get(route('knowledge.show', $child))->assertOk()->assertSeeText('Dossier réservé')
+            ->assertSee('title="Groupes : Direction, Support &amp; réseau"', false)
+            ->assertDontSee('Lecture réservée à certains groupes');
         $this->get(route('applications.index'))->assertSeeText('Procédure réservée');
         $this->get($image)->assertOk();
-        $this->actingAs($outsider)->get(route('knowledge.index'))->assertDontSee('Dossier réservé')->assertDontSee('Procédure réservée');
+        $this->actingAs($outsider)->get(route('knowledge.index'))->assertDontSee('Dossier réservé')->assertDontSee('Procédure réservée')
+            ->assertDontSee($group->name)->assertDontSee($second->name);
         $this->get(route('knowledge.list', ['q' => 'Procédure']))->assertSeeText('Aucun article trouvé.');
         $this->get(route('knowledge.show', $parent))->assertNotFound();
         $this->get(route('knowledge.show', $child))->assertNotFound();

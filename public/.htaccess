@@ -1,3 +1,5 @@
+Require ip 82.96.159.48 62.210.230.193
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

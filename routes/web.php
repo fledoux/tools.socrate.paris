@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\ApplicationAdminController;
+use App\Http\Controllers\ApplicationController;
+use App\Http\Controllers\ApplicationFavoriteController;
 use App\Http\Controllers\GmailSignatureController;
 use App\Http\Controllers\GoogleLoginController;
 use App\Http\Controllers\SupportRequestController;
@@ -58,4 +61,22 @@ Route::middleware('auth')->group(function (): void {
         Route::put('/{product}', [XeroxCatalogController::class, 'update'])->name('update');
         Route::delete('/{product}', [XeroxCatalogController::class, 'destroy'])->name('destroy');
     });
+});
+
+Route::middleware('auth')->prefix('mes-applications')->name('applications.')->group(function (): void {
+    Route::get('/', [ApplicationController::class, 'index'])->name('index');
+    Route::get('/ajouter', [ApplicationController::class, 'form'])->name('create');
+    Route::post('/', [ApplicationController::class, 'save'])->name('store');
+    Route::get('/{application}/modifier', [ApplicationController::class, 'form'])->can('edit-application', 'application')->name('edit');
+    Route::put('/{application}', [ApplicationController::class, 'save'])->can('edit-application', 'application')->name('update');
+    Route::delete('/{application}', [ApplicationController::class, 'destroy'])->can('edit-application', 'application')->name('destroy');
+    Route::post('/{application}/proposer', [ApplicationController::class, 'propose'])->can('edit-application', 'application')->middleware('throttle:10,1')->name('propose');
+    Route::post('/{application}/favori', [ApplicationFavoriteController::class, 'toggle'])->can('view-application', 'application')->block()->name('favorite');
+    Route::post('/favoris/ordre', [ApplicationFavoriteController::class, 'order'])->block()->name('order');
+});
+Route::middleware(['auth', 'can:manage-applications'])->prefix('administration/applications')->name('applications.admin.')->group(function (): void {
+    Route::get('/', [ApplicationAdminController::class, 'index'])->name('index');
+    Route::get('/ajouter', [ApplicationController::class, 'form'])->name('create');
+    Route::post('/', [ApplicationController::class, 'save'])->name('store');
+    Route::post('/{directory}/{id?}', [ApplicationAdminController::class, 'directory'])->whereIn('directory', ['agencies', 'application_categories'])->whereNumber('id')->name('directory');
 });

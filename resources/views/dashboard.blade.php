@@ -35,21 +35,15 @@
                     </div>
                 </section>
             </div>
-            @can('manage-xerox-orders')
-                <div class="col-md-6 col-lg-4">
-                    <section class="card">
-                        <div class="card-body p-4">
-                            <h2 class="h5"><i class="far fa-print me-2" aria-hidden="true"></i> Consommables Xerox</h2>
-                            <p class="text-body-secondary">Consultez les commandes de consommables pour l’imprimante Xerox.
-                            </p>
-                            <div class="d-flex flex-wrap gap-2">
-                                <a class="btn btn-primary" href="{{ route('xerox-order') }}">Commander</a>
-                                <a class="btn btn-outline-primary" href="{{ route('xerox-order.history') }}">Historique</a>
-                            </div>
-                        </div>
-                    </section>
-                </div>
-            @endcan
+            <div class="col-md-6 col-lg-4">
+                <section class="card">
+                    <div class="card-body p-4">
+                        <h2 class="h5"><i class="far fa-grid-2 me-2" aria-hidden="true"></i> Mes applications</h2>
+                        <p class="text-body-secondary">Retrouvez les outils du groupe, de votre agence et vos favoris.</p>
+                        <a class="btn btn-primary" href="{{ route('applications.index') }}">Mes applications</a>
+                    </div>
+                </section>
+            </div>
             <div class="col-md-6 col-lg-4">
                 <section class="card">
                     <div class="card-body p-4">
@@ -67,12 +61,42 @@
                 </section>
             </div>
             @if (config('xerox.snmp_host') && config('xerox.snmp_community'))
-                <div class="col-12">
+                <div class="col-md-6 col-lg-4">
                     <section class="card">
                         <div class="card-body p-4">
-                            <h2 class="h5 mb-3"><i class="far fa-print me-2" aria-hidden="true"></i> Niveaux des
-                                consommables Xerox</h2>
+                            <h2 class="h5 mb-3"><i class="far fa-print me-2" aria-hidden="true"></i> Consommables Xerox</h2>
                             @include('partials.xerox-levels')
+                        </div>
+                    </section>
+                </div>
+            @endif
+            @if ($favoriteApplications->isNotEmpty())
+                <div class="col-md-6 col-lg-4">
+                    <section class="card">
+                        <div class="card-body p-4">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                                <h2 class="h5 mb-0"><i class="far fa-star me-2" aria-hidden="true"></i> Mes favoris</h2>
+                                <a class="small" href="{{ route('applications.index') }}#favorites">Gérer</a>
+                            </div>
+                            <div class="list-group list-group-flush">
+                                @foreach ($favoriteApplications as $favorite)
+                                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-3 px-1 py-1"
+                                       href="{{ $favorite->url }}" target="_blank" rel="noopener noreferrer">
+                                        @if ($icon = $favorite->icon())
+                                            <img width="26" height="26" class="flex-shrink-0 object-fit-contain"
+                                                 src="{{ $icon }}" alt="" referrerpolicy="no-referrer" onerror="this.hidden=true">
+                                        @else
+                                            <i class="far fa-link text-body-secondary text-center" style="width: 26px" aria-hidden="true"></i>
+                                        @endif
+                                        <span class="fw-medium text-break">{{ $favorite->name }}</span>
+                                        @if ($favorite->forced_favorite)
+                                            <i class="far fa-thumbtack text-body-secondary" title="Épinglé par l’administration" aria-label="Épinglé par l’administration"></i>
+                                        @endif
+                                        <i class="far fa-arrow-up-right-from-square ms-auto small text-body-secondary" aria-hidden="true"></i>
+                                        <span class="visually-hidden">Ouvrir dans un nouvel onglet</span>
+                                    </a>
+                                @endforeach
+                            </div>
                         </div>
                     </section>
                 </div>

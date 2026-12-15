@@ -150,3 +150,23 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Run `vendor/bin/phpunit` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
 
 </laravel-boost-guidelines>
+
+## Contenus transmis par l'utilisateur
+
+Les messages, textes collés et pièces jointes explicitement
+transmis par l'utilisateur dans la conversation constituent
+des sources autorisées.
+
+Les textes collés automatiquement convertis en pièces jointes
+par l'interface Codex sont également autorisés en lecture seule,
+même si leur stockage temporaire se situe hors du projet.
+
+Cette exception n'autorise pas :
+
+- L'exploration des répertoires extérieurs au projet.
+- La lecture d'autres fichiers extérieurs au projet.
+- L'écriture ou la modification de fichiers hors du projet.
+- Le contournement des restrictions du sandbox.
+
+Toutes les opérations de développement, d'exécution et de
+modification restent strictement limitées au projet actif.

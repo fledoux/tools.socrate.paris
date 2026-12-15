@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Application;
 use App\Models\Group;
 use App\Models\User;
 use Aws\Ses\SesClient;
@@ -43,8 +44,22 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::define('manage-applications', fn (User $user): bool => $user->belongsToGroup(Group::ADMIN));
+        Gate::define('edit-application', fn (User $user, Application $application): bool => $application->visibility === 'personal' ? $application->user_id === $user->id : $user->can('manage-applications'));
+        Gate::define('view-application', fn (User $user, Application $application): bool => Application::visibleTo($user)->whereKey($application->id)->exists());
         Gate::define('manage-xerox-catalog', fn (User $user): bool => $user->belongsToGroup(Group::ADMIN));
         Gate::define('manage-xerox-orders', fn (User $user): bool => $user->belongsToGroup(Group::ADMIN));
+
+        View::composer('dashboard', function (BladeView $view): void {
+            $user = request()->user();
+            $ids = Application::favoriteIds($user);
+            $favorites = $ids->isEmpty() ? collect() : Application::visibleTo($user)
+                ->whereKey($ids->all())
+                ->get()
+                ->keyBy('id');
+
+            $view->with('favoriteApplications', $ids->map(fn (int $id): ?Application => $favorites->get($id))->filter());
+        });
 
         View::composer('partials.navigation', function (BladeView $view): void {
             $user = request()->user();

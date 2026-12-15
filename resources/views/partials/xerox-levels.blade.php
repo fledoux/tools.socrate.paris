@@ -16,11 +16,12 @@
             const panel = document.getElementById('xerox-levels');
             const template = document.getElementById('xerox-level');
             const inks = {
-                black: ['Noir', '#20242b'],
                 cyan: ['Cyan', '#00a9dc'],
                 magenta: ['Magenta', '#df147a'],
                 yellow: ['Jaune', '#f4c714'],
+                black: ['Noir', '#20242b'],
             };
+            const cmykOrder = Object.keys(inks);
             const describe = ({ name, index, percent, wasteStatus }) => {
                 if (wasteStatus) {
                     return { group: 'Autres consommables', label: 'Bac de toner usagé', index, percent, wasteStatus, color: 'var(--bs-secondary)' };
@@ -31,9 +32,10 @@
                     const label = /^waste cartridge$/i.test(title) ? 'Bac de récupération' : title;
                     return { group: 'Autres consommables', label, index, percent, color: 'var(--bs-secondary)' };
                 }
-                const [label, color] = inks[match[1].toLowerCase()];
+                const ink = match[1].toLowerCase();
+                const [label, color] = inks[ink];
                 const group = match[2].toLowerCase() === 'toner' ? 'Toners' : 'Tambours';
-                return { group, label: (label + ' ' + match[3]).trim(), index, percent, color };
+                return { group, label: (label + ' ' + match[3]).trim(), index, percent, color, ink, slot: Number(match[3]) };
             };
             const render = levels => {
                 panel.replaceChildren();
@@ -41,6 +43,9 @@
                 for (const group of ['Toners', 'Tambours', 'Autres consommables']) {
                     const items = supplies.filter(item => item.group === group);
                     if (!items.length) continue;
+                    if (group !== 'Autres consommables') {
+                        items.sort((a, b) => cmykOrder.indexOf(a.ink) - cmykOrder.indexOf(b.ink) || a.slot - b.slot);
+                    }
 
                     const section = document.createElement('section');
                     section.className = group === 'Autres consommables' ? 'col-12' : 'col-12 col-md-6';

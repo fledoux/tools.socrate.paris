@@ -31,7 +31,7 @@
                         </h2>
                         <p class="text-body-secondary">Créez et configurez votre signature électronique professionnelle.
                         </p>
-                        <a class="btn btn-success" href="{{ route('gmail-signatures') }}">Configurer ma signature</a>
+                        <a class="btn btn-primary" href="{{ route('gmail-signatures') }}">Configurer ma signature</a>
                     </div>
                 </section>
             </div>
@@ -90,7 +90,7 @@
                                         @endif
                                         <span class="fw-medium text-break">{{ $favorite->name }}</span>
                                         @if ($favorite->forced_favorite)
-                                            <i class="far fa-thumbtack text-body-secondary" title="Épinglé par l’administration" aria-label="Épinglé par l’administration"></i>
+                                            <i class="far fa-lock text-body-secondary" title="Épinglé par l’administration" aria-label="Épinglé par l’administration"></i>
                                         @endif
                                         <i class="far fa-arrow-up-right-from-square ms-auto small text-body-secondary" aria-hidden="true"></i>
                                         <span class="visually-hidden">Ouvrir dans un nouvel onglet</span>

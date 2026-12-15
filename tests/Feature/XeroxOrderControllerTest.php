@@ -48,7 +48,7 @@ class XeroxOrderControllerTest extends TestCase
 
     public function test_each_request_reads_both_black_cartridges_separately(): void
     {
-        $this->get(route('xerox-order.levels'))->assertRedirect(route('login'));
+        $this->get(route('xerox-order.levels'))->assertRedirect(route('dashboard'));
         $this->app->instance(XeroxSupplies::class, new class extends XeroxSupplies
         {
             private int $remaining = 52;
@@ -162,9 +162,9 @@ class XeroxOrderControllerTest extends TestCase
 
     public function test_a_guest_cannot_access_or_submit_the_form(): void
     {
-        $this->get(route('xerox-order'))->assertRedirect(route('login'));
-        $this->post(route('xerox-order.cart.add'))->assertRedirect(route('login'));
-        $this->post(route('xerox-order.store'))->assertRedirect(route('login'));
+        $this->get(route('xerox-order'))->assertRedirect(route('dashboard'));
+        $this->post(route('xerox-order.cart.add'))->assertRedirect(route('dashboard'));
+        $this->post(route('xerox-order.store'))->assertRedirect(route('dashboard'));
     }
 
     public function test_regular_users_cannot_open_the_order_form_change_the_cart_or_submit_an_order(): void

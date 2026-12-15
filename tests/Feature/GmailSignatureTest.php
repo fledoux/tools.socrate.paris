@@ -83,7 +83,7 @@ class GmailSignatureTest extends TestCase
     {
         $this->withSession(['google_login' => ['state' => 'expected', 'nonce' => 'nonce', 'expires' => time() + 60]])
             ->get(route('google.callback', ['state' => 'incorrect', 'code' => 'code']))
-            ->assertRedirect(route('login'))
+            ->assertRedirect(route('dashboard'))
             ->assertSessionHasErrors('google');
 
         $this->assertGuest();

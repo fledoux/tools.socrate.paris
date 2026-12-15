@@ -43,7 +43,7 @@ class XeroxCatalogControllerTest extends TestCase
         $product = XeroxProduct::factory()->create();
         $data = ['reference' => 'REF-NEW', 'name' => 'Nouveau toner'];
 
-        $this->get(route('xerox-catalog.index'))->assertRedirect(route('login'));
+        $this->get(route('xerox-catalog.index'))->assertRedirect(route('dashboard'));
         $this->actingAs(User::factory()->create());
 
         $this->get(route('xerox-catalog.index'))->assertForbidden();

@@ -26,7 +26,7 @@ class XeroxOrderHistoryControllerTest extends TestCase
             'lines' => [['reference' => 'REF-AUTRE', 'name' => 'Toner magenta', 'quantity' => 1]],
         ]);
 
-        $this->get(route('xerox-order.history'))->assertRedirect(route('login'));
+        $this->get(route('xerox-order.history'))->assertRedirect(route('dashboard'));
         $this->actingAs($user)->get(route('xerox-order.history'))->assertOk()
             ->assertSeeText('REF-PERSO')
             ->assertSeeText('REF-AUTRE')

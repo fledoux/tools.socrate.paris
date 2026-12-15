@@ -40,7 +40,7 @@ class GoogleLoginController extends Controller
 
         if (! is_array($challenge) || $challenge['expires'] < time() || ! is_string($state)
             || ! hash_equals($challenge['state'], $state) || ! is_string($code) || $code === '') {
-            return redirect()->route('login')->withErrors(['google' => 'La connexion a été annulée ou a expiré. Veuillez réessayer.']);
+            return redirect()->route('dashboard')->withErrors(['google' => 'La connexion a été annulée ou a expiré. Veuillez réessayer.']);
         }
 
         try {
@@ -58,14 +58,14 @@ class GoogleLoginController extends Controller
             || ! hash_equals($challenge['nonce'], (string) ($identity['nonce'] ?? ''))
             || ! is_string($identity['email'] ?? null) || ! is_string($identity['sub'] ?? null)
             || $identity['sub'] === '') {
-            return redirect()->route('login')->withErrors(['google' => 'Connectez-vous avec un compte Google professionnel vérifié et autorisé à accéder au portail.']);
+            return redirect()->route('dashboard')->withErrors(['google' => 'Connectez-vous avec un compte Google professionnel vérifié et autorisé à accéder au portail.']);
         }
 
         $email = Str::lower($identity['email']);
         try {
             $workspace->validateTarget($email);
         } catch (InvalidArgumentException) {
-            return redirect()->route('login')->withErrors(['google' => 'Utilisez l’adresse principale de votre compte Google professionnel.']);
+            return redirect()->route('dashboard')->withErrors(['google' => 'Utilisez l’adresse principale de votre compte Google professionnel.']);
         }
 
         try {
@@ -78,11 +78,11 @@ class GoogleLoginController extends Controller
                 'password' => Str::random(64),
             ]));
         } catch (UniqueConstraintViolationException) {
-            return redirect()->route('login')->withErrors(['google' => 'Cette adresse est déjà associée à un autre compte sur le portail.']);
+            return redirect()->route('dashboard')->withErrors(['google' => 'Cette adresse est déjà associée à un autre compte sur le portail.']);
         }
 
         if (strcasecmp($user->email, $email) !== 0) {
-            return redirect()->route('login')->withErrors(['google' => 'L’adresse principale de votre compte Google a changé.']);
+            return redirect()->route('dashboard')->withErrors(['google' => 'L’adresse principale de votre compte Google a changé.']);
         }
 
         Auth::login($user);
@@ -97,7 +97,7 @@ class GoogleLoginController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect()->route('dashboard');
     }
 
     private function client(): Client

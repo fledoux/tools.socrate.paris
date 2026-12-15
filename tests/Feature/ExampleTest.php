@@ -31,8 +31,20 @@ class ExampleTest extends TestCase
             ->assertSeeText(config('app.name').' — Admin');
     }
 
-    public function test_the_homepage_redirects_a_guest_to_login(): void
+    public function test_the_homepage_displays_google_login_for_a_guest(): void
     {
-        $this->get('/')->assertRedirect(route('login'));
+        $this->get('/')->assertOk()->assertViewIs('google-login')->assertSee(route('google.redirect'));
+    }
+
+    public function test_the_old_login_address_redirects_to_the_homepage(): void
+    {
+        $this->get('/connexion')->assertStatus(301)->assertRedirect('/');
+    }
+
+    public function test_logout_returns_to_the_public_homepage(): void
+    {
+        $this->actingAs(User::factory()->create())->post(route('logout'))->assertRedirect('/');
+        $this->assertGuest();
+        $this->get('/')->assertOk()->assertViewIs('google-login');
     }
 }

@@ -52,11 +52,11 @@ class SupportRequestControllerTest extends TestCase
 
     public function test_a_guest_cannot_open_or_submit_a_support_request(): void
     {
-        $this->get(route('support-request'))->assertRedirect(route('login'));
-        $this->get(route('support-request.history'))->assertRedirect(route('login'));
-        $this->post(route('support-request.portal', ['ticket' => 81]))->assertRedirect(route('login'));
-        $this->post(route('support-request.resolve', ['ticket' => 81]))->assertRedirect(route('login'));
-        $this->post(route('support-request.store'))->assertRedirect(route('login'));
+        $this->get(route('support-request'))->assertRedirect(route('dashboard'));
+        $this->get(route('support-request.history'))->assertRedirect(route('dashboard'));
+        $this->post(route('support-request.portal', ['ticket' => 81]))->assertRedirect(route('dashboard'));
+        $this->post(route('support-request.resolve', ['ticket' => 81]))->assertRedirect(route('dashboard'));
+        $this->post(route('support-request.store'))->assertRedirect(route('dashboard'));
         Http::assertNothingSent();
     }
 

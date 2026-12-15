@@ -35,7 +35,7 @@
                                 <label class="form-label" for="role">Fonction <span class="text-danger" aria-hidden="true">*</span></label>
                                 <input class="form-control" id="role" name="role" autocomplete="organization-title"
                                        aria-describedby="role-help" value="{{ $profile->role }}" required>
-                                <div id="role-help" class="alert alert-info py-2 px-3 mt-2 mb-0 small">
+                                <div id="role-help" class="alert alert-danger py-2 px-3 mt-2 mb-0 small">
                                     Renseignez l’intitulé officiel de votre fonction et conservez-le tel quel dans votre signature.
                                 </div>
                             </div>

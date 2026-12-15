@@ -31,7 +31,7 @@ class ApplicationControllerTest extends TestCase
 
     public function test_the_catalog_requires_login_and_private_links_are_only_available_to_the_owner(): void
     {
-        $this->get(route('applications.index'))->assertRedirect(route('login'));
+        $this->get(route('applications.index'))->assertRedirect(route('dashboard'));
         $owner = User::factory()->create();
         $this->actingAs($owner)->get(route('applications.index'))->assertOk()->assertSeeText('Vault52')->assertDontSeeText('Furious');
         $this->get(route('applications.admin.index'))->assertForbidden();

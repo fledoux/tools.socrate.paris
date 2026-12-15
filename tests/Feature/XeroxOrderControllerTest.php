@@ -31,10 +31,7 @@ class XeroxOrderControllerTest extends TestCase
             'xerox.orders_enabled' => true,
             'xerox.to' => 'commercial@example.com',
             'xerox.cc' => 'copie@example.com',
-            'xerox.reply_to' => 'it@agencesocrate.com',
             'xerox.equipment_serial' => 'SERIE-TEST-123',
-            'mail.from.address' => 'tools@socrate.paris',
-            'mail.from.name' => 'Groupe Socrate',
         ]);
 
         $this->sesHandler = new MockHandler;

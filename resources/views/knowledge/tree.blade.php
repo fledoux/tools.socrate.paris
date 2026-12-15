@@ -10,14 +10,20 @@
                 $childLocks[] = "Hérité de {$node->title} · Groupes : {$groupNames}";
             }
             $lockTitle = implode("\n", $lockLines);
-            $statusLabel = null;
-            if ($editing && $article?->id === $node->id) {
+            $isEditing = $editing && $article?->id === $node->id;
+            if ($isEditing) {
                 $statusLabel = $node->shared ? 'Édition en cours · La version publiée reste visible' : 'Édition en cours';
-            } elseif ($draftsByArticle->has($node->id)) {
-                $statusLabel = 'Article publié · Vous avez un brouillon';
+            } else {
+                $statusLabel = $draftsByArticle->has($node->id) ? 'Article publié · Vous avez un brouillon' : 'Article publié';
             }
         @endphp
         <li data-node="{{ $node->id }}" data-space="{{ (int) $node->shared }}"
+            @if ($editing && $canPublish && $node->shared)
+                @if ($childLocks) data-reader-groups="{{ implode(' · ', $childLocks) }}" @endif
+                @if (($node->children_external_sharing ?? $node->external_sharing) !== null)
+                    data-share-children="{{ (int) ($node->children_external_sharing ?? $node->external_sharing) }}"
+                @endif
+            @endif
             @if ($groupNames !== '') data-restricted @endif @if ($node->ignore_parent_groups) data-independent @endif>
             <div class="tree-row d-flex align-items-center gap-1">
                 @if (!$node->shared || $canPublish)
@@ -38,10 +44,15 @@
                 <a href="{{ route('knowledge.show', $node) }}" title="{{ $node->title }}" draggable="false"
                    @if (!$draft && $article?->id === $node->id) aria-current="page" @endif
                    class="tree-link text-truncate flex-grow-1 px-2 py-1 rounded text-decoration-none">{{ $node->menu_title ?? $node->title }}</a>
-                @if ($statusLabel)
+                @if (isset($activeShares[$node->id]))
+                    @php($count = array_sum($activeShares[$node->id]))
+                    @php($shareLabel = $count.($count === 1 ? ' lien actif' : ' liens actifs'))
+                    <i class="far fa-share-nodes small text-info" role="img" title="{{ $shareLabel }}" aria-label="{{ $shareLabel }}"></i>
+                @endif
+                @if ($isEditing)
                     <i class="far fa-pen-to-square small text-warning-emphasis" role="img" title="{{ $statusLabel }}" aria-label="{{ $statusLabel }}"></i>
                 @elseif ($node->shared)
-                    <i class="far fa-check small text-success" role="img" title="Article publié" aria-label="Article publié"></i>
+                    <i class="far fa-check small text-success" role="img" title="{{ $statusLabel }}" aria-label="{{ $statusLabel }}"></i>
                 @endif
                 @if ($node->shared)
                     <span class="tree-access small text-body-secondary">

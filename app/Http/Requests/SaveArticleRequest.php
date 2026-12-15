@@ -36,6 +36,8 @@ class SaveArticleRequest extends FormRequest
             'applications.*' => 'integer|distinct|min:1',
             'audience' => $shared ? 'sometimes|in:all,groups' : 'prohibited',
             'ignore_parent_groups' => $shared ? 'sometimes|boolean' : 'prohibited',
+            'external_sharing' => $shared ? 'sometimes|required|string|in:inherit,allow,deny' : 'prohibited',
+            'children_external_sharing' => $shared ? 'sometimes|required|string|in:inherit,allow,deny' : 'prohibited',
             'groups' => $shared ? 'required_if:audience,groups|prohibited_if:audience,all|array|min:1' : 'prohibited',
             'groups.*' => 'integer|distinct|exists:groups,id,knowledge_only,1',
         ];

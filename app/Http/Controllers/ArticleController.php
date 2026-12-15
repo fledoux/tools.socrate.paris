@@ -9,6 +9,7 @@ use App\Models\Group;
 use App\Services\ArticleContent;
 use App\Services\ArticleDrafts;
 use App\Services\ArticleImages;
+use App\Services\ArticleSharing;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Http\JsonResponse;
@@ -38,9 +39,22 @@ class ArticleController extends Controller
             $draft = ArticleDrafts::ownedBy($user)->where('article_id', $article->id)->first();
         }
         $visible = Article::visibleTo($user);
-        $nodes = (clone $visible)->select(['id', 'title', 'menu_title', 'parent_id', 'shared', 'ignore_parent_groups', 'updated_at'])
+        $settings = $request->routeIs('knowledge.settings');
+        $columns = ['id', 'title', 'menu_title', 'parent_id', 'shared', 'ignore_parent_groups', 'updated_at'];
+        if ($canPublish) {
+            $columns = [...$columns, 'external_sharing', 'children_external_sharing'];
+        }
+        $nodes = (clone $visible)->select($columns)
             ->with(['groups' => fn (BelongsToMany $query): BelongsToMany => $query->select('groups.id', 'groups.name')->orderBy('groups.name')])
             ->orderBy('position')->orderBy('title')->orderBy('id')->get()->keyBy('id');
+        $activeShares = $canPublish ? ArticleSharing::activeByArticle($nodes) : [];
+        $shares = $settings ? ArticleSharing::history($user) : null;
+        $showHistory = true;
+        if ($canPublish && $article?->shared && ! $editing) {
+            $senders = array_keys($activeShares[$article->id] ?? []);
+            $showHistory = ! $senders || $request->boolean('history', true);
+            $shares = ArticleSharing::history($user, $article, $showHistory ? null : $senders);
+        }
         $path = collect();
         $parent = $nodes->get($draft ? $draft->parent_id : $request->integer('parent'));
         $current = $article ?? $parent;
@@ -58,7 +72,7 @@ class ArticleController extends Controller
             $results = $nodes->only($matches->all());
         }
         $archives = collect();
-        if ($request->routeIs('knowledge.settings')) {
+        if ($settings) {
             $archives = Article::query()->where('archived', true)
                 ->where(function (Builder $query) use ($user, $canPublish): void {
                     $query->where('user_id', $user->id)->where('shared', false);
@@ -83,6 +97,10 @@ class ArticleController extends Controller
         }
 
         return view('knowledge.index', compact('article', 'editing', 'parent', 'path', 'canPublish', 'nodes', 'search', 'results', 'archives', 'linked', 'applications') + [
+            'canShare' => $article && ArticleSharing::allowed($article, $user),
+            'shares' => $shares,
+            'activeShares' => $activeShares,
+            'showHistory' => $showHistory,
             'drafts' => $drafts,
             'draft' => $draft,
             'readerGroups' => $editing && $canPublish ? Group::knowledge()->orderBy('name')->get(['id', 'name']) : collect(),
@@ -118,11 +136,23 @@ class ArticleController extends Controller
             $entry->parent_id = null;
             $entry->ignore_parent_groups = false;
             $entry->archived = ! $entry->archived;
+            if ($entry->archived) {
+                DB::table('article_shares')->where('article_id', $entry->id)->whereNull('revoked_at')
+                    ->update(['revoked_at' => now()]);
+            }
             $entry->version++;
             $entry->save();
         });
 
         return to_route('knowledge.settings')->with('status', $article->archived ? 'Article restauré à la racine.' : 'Article archivé.');
+    }
+
+    public function read(Article $article): Response
+    {
+        return response()->view('knowledge.shared', [
+            'article' => $article,
+            'body' => Article::renderBody($article->body),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function preview(Request $request): Response
@@ -222,6 +252,16 @@ class ArticleController extends Controller
             $this->checkParent($entry, $entry->parent_id);
             $entry->ignore_parent_groups = $entry->shared && $entry->parent_id !== null
                 && $request->validated('ignore_parent_groups', $draft?->ignore_parent_groups ?? $entry->ignore_parent_groups);
+            if ($entry->shared) {
+                foreach (['external_sharing', 'children_external_sharing'] as $field) {
+                    $entry->{$field} = match ($request->validated($field)) {
+                        'allow' => true,
+                        'deny' => false,
+                        'inherit' => null,
+                        default => $draft ? $draft->{$field} : $entry->{$field},
+                    };
+                }
+            }
             $entry->title = $request->validated('title');
             $entry->menu_title = $request->validated('menu_title', $draft ? $draft->menu_title : $entry->menu_title);
             $entry->body = ArticleContent::forStorage($request->validated('body'));

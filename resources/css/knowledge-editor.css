@@ -6,7 +6,6 @@
     flex:1 1 7rem; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     font-size:.9rem
 }
-#editor-tools { display:flex }
 #editor-tools .btn { color:var(--bs-secondary-color) }
 #editor-tools .btn:hover, #insert-menu[open] summary, #options-toggle:is(:hover,[aria-expanded=true]) {
     background:var(--bs-tertiary-bg); color:var(--bs-emphasis-color)
@@ -33,7 +32,6 @@
 }
 #blocks .tiptap > :is(ul,ol,blockquote,pre,table) { margin:0 0 .85rem }
 #blocks .tiptap > :last-child { margin-bottom:0 }
-#preview { padding-left:2rem }
 #blocks[data-empty-title] h1[data-article-title]::before,
 #blocks[data-empty-body] h1[data-article-title] + p::before {
     content:"Titre de l’article"; color:var(--bs-secondary-color); pointer-events:none; user-select:none;
@@ -41,7 +39,7 @@
 }
 #blocks[data-empty-body] h1[data-article-title] + p::before { content:"Commencez à écrire…" }
 #block-grip[data-title] { display:none }
-#blocks table { table-layout:fixed }
+#blocks table:not([data-width="auto"]) { table-layout:fixed }
 #blocks .ProseMirror-selectednode, #blocks .selectedCell { background:var(--bs-primary-bg-subtle); outline:2px solid var(--bs-primary) }
 #blocks [data-resize-container].ProseMirror-selectednode { background:none; outline:none }
 #blocks [data-resize-wrapper] { min-width:0; max-width:100% }
@@ -59,6 +57,10 @@
 #blocks :is([data-resize-handle="top-left"],[data-resize-handle="bottom-right"]) { cursor:nwse-resize }
 #blocks :is([data-resize-handle="top-right"],[data-resize-handle="bottom-left"]) { cursor:nesw-resize }
 #block-grip { width:1.8rem; height:1.8rem; cursor:grab; color:var(--bs-secondary-color); padding:0 }
+@media (min-width:1200px) {
+    #blocks .tiptap { padding-left:0 }
+    #block-grip { width:1.5rem }
+}
 #block-grip:hover, #block-grip:focus-visible { background:var(--bs-secondary-bg) }
 #block-grip::before { content:""; display:inline-block; width:12px; height:18px; vertical-align:middle;
     background:radial-gradient(circle,currentColor 1.6px,transparent 1.8px) 0 0/6px 6px }

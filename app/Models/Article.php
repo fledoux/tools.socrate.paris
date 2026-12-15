@@ -18,7 +18,10 @@ class Article extends Model
 
     protected function casts(): array
     {
-        return ['shared' => 'boolean', 'archived' => 'boolean', 'ignore_parent_groups' => 'boolean'];
+        return [
+            'shared' => 'boolean', 'archived' => 'boolean', 'ignore_parent_groups' => 'boolean',
+            'external_sharing' => 'boolean', 'children_external_sharing' => 'boolean',
+        ];
     }
 
     public static function available(): bool

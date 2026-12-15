@@ -7,7 +7,7 @@ import { ArticleCodeBlock, ArticleListItem, isCodeSelection } from './article-co
 import { BubbleMenu } from '@tiptap/extension-bubble-menu';
 import { DragHandle } from '@tiptap/extension-drag-handle';
 import { ArticleImage } from './article-image.js';
-import { TableKit } from '@tiptap/extension-table';
+import { Table, TableKit } from '@tiptap/extension-table';
 import { NodeSelection } from '@tiptap/pm/state';
 import { linkPicker, isWebAddress } from './article-links.js';
 import { draftSaving } from './article-drafts.js';
@@ -19,18 +19,18 @@ const field = document.getElementById('body');
 const form = document.getElementById('article-form');
 const token = form.elements.namedItem('_token').value;
 const menu = document.getElementById('format-menu');
-const colorInput = document.getElementById('text-color');
+// Tiptap detaches the bubble menu from the document while it is hidden.
+const imageSize = menu.querySelector('#image-size');
+const moveActions = menu.querySelector('#move-actions');
+const colorInput = menu.querySelector('#text-color');
 const resetColor = menu.querySelector('[data-command="resetColor"]');
 const grip = document.getElementById('block-grip');
-const type = document.getElementById('block-type');
+const type = menu.querySelector('#block-type');
+const tableWidth = document.getElementById('table-width');
 const error = document.getElementById('editor-error');
-const preview = document.getElementById('preview');
-const toggle = document.getElementById('preview-toggle');
 const imageInput = document.getElementById('article-image');
 const tools = document.getElementById('editor-tools');
 const insertMenu = document.getElementById('insert-menu');
-const undo = tools.querySelector('[data-command="undo"]');
-const redo = tools.querySelector('[data-command="redo"]');
 let hovered = -1;
 let uploading = false;
 const drafts = draftSaving(form, () => uploading, syncBody);
@@ -52,8 +52,6 @@ function updateDocumentState(editor) {
     blocks.toggleAttribute('data-empty-title', !doc.firstChild.content.size);
     blocks.toggleAttribute('data-empty-body', doc.childCount === 2
         && doc.lastChild.type.name === 'paragraph' && !doc.lastChild.content.size);
-    undo.disabled = !editor.can().undo();
-    redo.disabled = !editor.can().redo();
 }
 
 function updateControls(editor) {
@@ -61,10 +59,12 @@ function updateControls(editor) {
     menu.toggleAttribute('data-image', image);
     if (image) {
         const { width, height } = editor.state.selection.node.attrs;
-        document.getElementById('image-size').textContent = width && height ? width + ' × ' + height + ' px' : '';
+        imageSize.textContent = width && height ? width + ' × ' + height + ' px' : '';
     }
-    document.getElementById('move-actions').hidden = !(editor.state.selection instanceof NodeSelection);
-    document.getElementById('table-actions').hidden = !editor.isActive('table') || !preview.hidden;
+    moveActions.hidden = !(editor.state.selection instanceof NodeSelection);
+    const inTable = editor.isActive('table');
+    document.getElementById('table-actions').hidden = !inTable;
+    if (inTable) tableWidth.value = editor.getAttributes('table')['data-width'] || '';
     const codeBlock = isCodeSelection(editor.state);
     type.value = codeBlock ? 'codeBlock' : editor.isActive('heading', { level: 2 }) ? 'h2' :
         editor.isActive('heading', { level: 3 }) ? 'h3' : editor.isActive('blockquote') ? 'blockquote' : 'p';
@@ -102,7 +102,15 @@ const editor = new Editor({
         Code.extend({ excludes: 'code bold italic strike underline link' }),
         ArticleCodeBlock,
         TextColor,
-        TableKit.configure({ table: { resizable: false } }),
+        TableKit.configure({ table: false }),
+        Table.extend({
+            addAttributes: () => ({
+                'data-width': {
+                    default: null,
+                    parseHTML: element => element.dataset.width === 'auto' ? 'auto' : null,
+                },
+            }),
+        }),
         ArticleImage,
         BubbleMenu.configure({
             element: menu,
@@ -231,8 +239,6 @@ function runCommand(action) {
         case 'bulletList': return chain.toggleBulletList().run();
         case 'orderedList': return chain.toggleOrderedList().run();
         case 'clear': return chain.unsetAllMarks().clearNodes().run();
-        case 'undo': return chain.undo().run();
-        case 'redo': return chain.redo().run();
         case 'table': return chain.insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run();
         case 'addRowAfter': case 'addColumnAfter': case 'deleteRow': case 'deleteColumn': case 'deleteTable':
             return chain[action]().run();
@@ -265,6 +271,9 @@ colorInput.addEventListener('change', () => {
     applyTextColor();
     editor.commands.focus();
 });
+tableWidth.addEventListener('change', () => {
+    editor.chain().focus().updateAttributes('table', { 'data-width': tableWidth.value || null }).run();
+});
 type.addEventListener('change', () => {
     const chain = editor.chain().focus();
     if (type.value === 'p') {
@@ -285,7 +294,7 @@ async function uploadImage(file) {
     }
     const data = new FormData();
     data.append('image', file);
-    uploading = toggle.disabled = true;
+    uploading = true;
     drafts.updateButtons();
     error.textContent = 'Envoi de l’image…';
     try {
@@ -300,7 +309,7 @@ async function uploadImage(file) {
     } catch {
         error.textContent = 'Envoi impossible. Vérifiez le format et les dimensions (4 096 px maximum).';
     } finally {
-        uploading = toggle.disabled = false;
+        uploading = false;
         drafts.updateButtons();
     }
 }
@@ -309,37 +318,6 @@ imageInput.addEventListener('change', () => {
     imageInput.value = '';
 });
 
-toggle.addEventListener('click', async () => {
-    const show = preview.hidden;
-    error.textContent = '';
-    if (show) {
-        toggle.disabled = true;
-        try {
-            const data = new FormData();
-            if (!syncBody()) return;
-            data.set('body', field.value);
-            const response = await fetch(root.dataset.preview, {
-                method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token },
-                body: data,
-            });
-            if (!response.ok || response.redirected) throw new Error();
-            preview.innerHTML = await response.text();
-            const heading = document.createElement('h1');
-            heading.textContent = title.value || 'Sans titre';
-            preview.prepend(heading);
-        } catch {
-            error.textContent = 'Aperçu indisponible. Votre texte est conservé.';
-            return;
-        } finally {
-            toggle.disabled = false;
-        }
-    }
-    preview.hidden = !show;
-    blocks.hidden = show;
-    tools.hidden = show;
-    toggle.textContent = show ? 'Modifier le texte' : 'Aperçu';
-    updateControls(editor);
-});
 form.addEventListener('submit', event => {
     if (title.value.length > 180) {
         event.preventDefault();

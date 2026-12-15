@@ -45,10 +45,10 @@ async function refreshTree(id, keyboard) {
             const parent = moved.parentElement.closest('[data-node]')?.dataset.node || '';
             if (editor.elements.parent_id.value === previous.value) {
                 editor.elements.parent_id.value = parent;
-                editor.elements.parent_id.dispatchEvent(new Event('change'));
             }
             previous.value = parent;
         }
+        editor.elements.parent_id.dispatchEvent(new Event('change'));
         const breadcrumb = page.querySelector('nav[aria-label="Fil d’Ariane"]');
         breadcrumb.querySelector('#current-title').textContent = document.getElementById('current-title').textContent;
         document.querySelector('nav[aria-label="Fil d’Ariane"]').replaceWith(breadcrumb);

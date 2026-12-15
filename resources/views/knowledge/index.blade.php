@@ -31,60 +31,44 @@
         .tree-dragging, .tree-dragging * { cursor:grabbing !important; user-select:none }
         #tree-status:not(:empty) { position:sticky; top:0; z-index:2; padding:.45rem; background:var(--bs-body-bg); border-radius:.4rem }
         .branch[aria-expanded=true] i { transform:rotate(90deg) }
-        .paper { max-width:66rem; margin:8px auto; overflow-wrap:anywhere }
-        .prose { line-height:1.7; overflow-x:auto }
-        .prose p { line-height:1.5 }
-        .prose p:has(+ p) { margin-bottom:.375rem }
-        .prose p:empty:not(:last-child) { min-height:1lh }
-        .prose li { line-height:1.5 }
-        .prose li > p:last-child { margin-bottom:0 }
-        .prose :is(h1,h2,h3,h4,h5,h6) {
-            margin:1.2em 0 .5em; line-height:1.3; font-weight:650; color:var(--bs-emphasis-color)
-        }
-        .prose h1 { font-size:clamp(1.5rem,1.25rem + .5vw,1.75rem); letter-spacing:-.02em }
-        .prose h1:first-child { margin:0 0 1.25rem }
-        .prose h2 { font-size:1.3125rem }
-        .prose h3 { font-size:1.125rem }
-        .prose h4 { font-size:1rem }
-        .prose h5 { font-size:.9375rem }
-        .prose h6 { font-size:.875rem }
-        .prose table { width:100%; margin-bottom:1.5rem }
-        .prose :is(th,td) { border:1px solid var(--bs-border-color); padding:.75rem; vertical-align:top }
-        .prose :is(th,td) p:last-child { margin-bottom:0 }
-        .prose img {
-            max-width:100%; height:auto; border-radius:var(--bs-border-radius);
-            outline:1px solid var(--bs-border-color); outline-offset:-1px
-        }
-        .prose blockquote { border-left:3px solid var(--bs-info); padding-left:1rem }
-        .prose pre {
-            background:var(--bs-tertiary-bg); color:var(--bs-body-color); border:1px solid var(--bs-border-color);
-            border-radius:var(--bs-border-radius-lg); padding:.85rem 1rem; line-height:1.55; tab-size:4; overflow-x:auto
-        }
-        .prose pre code { color:inherit; font-size:inherit; white-space:pre; overflow-wrap:normal; word-break:normal }
-        .prose li > pre { margin-block:.4rem }
-        @supports selector(li:has(> pre:first-child)) {
-            .prose li:has(> pre:first-child) { list-style-type:none }
-            .prose li > pre:first-child {
-                display:flex; align-items:baseline; gap:.75rem; margin-inline-start:-2rem
-            }
-            .prose li > pre:first-child::before {
-                content:"•"; flex:none; min-width:2ch; text-align:end; color:var(--bs-secondary-color); user-select:none
-            }
-            .prose ol > li > pre:first-child::before { content:counter(list-item) "." }
-            .prose li > pre:first-child > code { flex:1; min-width:0; overflow-x:auto }
-        }
-        .prose :not(pre) > code {
-            padding:.1em .3em; border-radius:.25rem; background:var(--bs-tertiary-bg); color:var(--bs-code-color)
-        }
-        .prose span[data-color] { color:var(--article-color) }
-        @supports (color:oklch(from red l c h)) {
-            .prose span[data-color] { color:oklch(from var(--article-color) min(l,.57) c h) }
-            [data-bs-theme="dark"] .prose span[data-color] { color:oklch(from var(--article-color) max(l,.72) c h) }
+        @include('knowledge.prose-styles')
+        #share-dialog { width:min(34rem,95vw); max-height:90dvh }
+        #share-email { flex:1 1 14rem; min-width:0 }
+        #share-status:empty { display:none }
+        #share-dialog::backdrop { background:rgba(0,0,0,.45) }
+        .paper.article-layout { max-width:none; margin:1.25rem auto 0 }
+        .paper.article-layout.row { margin-inline:calc(-.5 * var(--bs-gutter-x)) }
+        .article-shares { min-width:0; scroll-margin-top:1rem }
+        .article-shares .share-entries { overflow-y:auto }
+        .share-views { max-height:12rem; overflow-y:auto; font-variant-numeric:tabular-nums }
+        .article-shares .share-details > span { display:block }
+        #share-history:not(.article-shares) .share-details > span + span::before { content:" · " }
+        @media screen and (min-width:1200px) and (min-height:540px) {
+            .article-shares { position:sticky; top:1rem; max-height:calc(100dvh - 2rem) }
         }
         @media(max-width: 820px) {
             .workspace { display:block }
             .library { position:static; max-height:40vh }
         }
+        @if ($article || $editing)
+        @media print {
+            body > :not(.workspace), .workspace > :not(main), .workspace > main > :not(.paper),
+            .paper > :not(article, #article-form), .paper > article > :not(.prose),
+            #article-form > :not(#visual-editor), #visual-editor > :not(.prose),
+            #share-dialog, #format-menu, #block-grip, #blocks [data-resize-handle] { display:none !important }
+
+            .workspace, .paper.article-layout, #article-form { display:block; min-height:0 }
+            .workspace > main, .paper, .paper.article-layout, .paper.article-layout > article,
+            #article-form, #visual-editor, .paper #blocks .tiptap {
+                width:100%;
+                max-width:none; min-height:0; margin:0; padding:0 !important
+            }
+            #blocks :is(.ProseMirror-selectednode,.selectedCell,[data-resize-wrapper]) {
+                outline:none !important; background:none !important
+            }
+            #blocks h1[data-article-title]::before, #blocks h1[data-article-title] + p::before { content:none !important }
+        }
+        @endif
     </style>
     @if ($editing)
         @php($stylesheet = public_path('build/knowledge-editor.css'))
@@ -101,6 +85,7 @@
         <a class="py-2 text-decoration-none {{ request()->routeIs('knowledge.'.$section) ? 'fw-semibold text-primary' : 'link-body-emphasis' }}" href="{{ route('knowledge.'.$section) }}">{{ $label }}</a>
     @endforeach
     @if ($canPublish)
+        <a class="py-2 text-decoration-none link-body-emphasis" href="{{ route('knowledge.settings') }}#share-history">Partages</a>
         <a class="py-2 text-decoration-none link-body-emphasis" href="{{ route('groups.index') }}">Groupes</a>
     @endif
 </nav>
@@ -143,6 +128,7 @@
         @endforeach
         </div>
     </aside>
+    @php($withShares = $article && !$editing && $shares !== null)
     <main class="px-3 px-lg-4 py-3">
         <div class="d-flex flex-wrap gap-2 align-items-center" @if ($editing) id="article-header" @endif>
             <nav aria-label="Fil d’Ariane" class="me-auto text-break">
@@ -157,13 +143,7 @@
                 @endif
             </nav>
             @if ($editing)
-                <div id="editor-tools" class="d-flex align-items-center gap-1" role="group" aria-label="Édition">
-                    <button type="button" class="btn btn-sm" data-command="undo" aria-label="Annuler la saisie" title="Annuler la saisie" disabled>
-                        <i class="far fa-rotate-left" aria-hidden="true"></i>
-                    </button>
-                    <button type="button" class="btn btn-sm" data-command="redo" aria-label="Rétablir" title="Rétablir" disabled>
-                        <i class="far fa-rotate-right" aria-hidden="true"></i>
-                    </button>
+                <div id="editor-tools">
                     <details id="insert-menu" class="position-relative">
                         <summary class="btn btn-sm dropdown-toggle"><i class="far fa-plus me-1" aria-hidden="true"></i>Insérer</summary>
                         <div class="dropdown-menu show shadow-sm p-1">
@@ -174,30 +154,46 @@
                         </div>
                     </details>
                 </div>
-                <button type="button" class="btn btn-sm text-body-secondary" id="options-toggle" aria-controls="article-options"
+                <button type="button" class="btn btn-sm text-body-secondary d-xl-none" id="options-toggle" aria-controls="article-options"
                         aria-expanded="{{ $errors->any() ? 'true' : 'false' }}" title="Préférences de l’article">
                     <i class="far fa-gear" aria-hidden="true"></i>
                     <span class="ms-1">Préférences</span>
                 </button>
                 <div class="d-flex flex-wrap gap-2 align-items-center" id="article-actions">
-                    <a class="small link-secondary me-1" href="{{ $article ? route('knowledge.show',$article) : route('knowledge.index') }}">Annuler</a>
-                    <button class="btn btn-sm btn-outline-secondary" type="button" id="preview-toggle">Aperçu</button>
+                    @if ($article && !$article->archived)
+                        <button class="btn btn-sm btn-outline-danger" type="submit" form="archive-form">Archiver</button>
+                    @endif
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ $article ? route('knowledge.show',$article) : route('knowledge.index') }}">Annuler</a>
                     <button class="btn btn-sm btn-outline-primary" type="submit" form="article-form" name="intent" value="draft" id="save-draft" hidden disabled>Enregistrer le brouillon</button>
                     <button class="btn btn-sm btn-primary" type="submit" form="article-form" name="intent" value="publish" id="save" disabled>Enregistrer</button>
                 </div>
             @endif
             @if ($article && !$editing)
+                @if ($withShares)
+                    @php($activeCount = array_sum($activeShares[$article->id] ?? []))
+                    <a class="d-xl-none small" href="#share-history">Partages</a>
+                @elseif ($canShare)
+                    @include('knowledge.sharing')
+                @else
+                    <span class="d-inline-flex" title="Le partage externe est désactivé pour cette fiche.">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="share-button" disabled aria-describedby="share-disabled">
+                            <i class="far fa-share-nodes me-1" aria-hidden="true"></i> Partager
+                        </button>
+                        <span class="visually-hidden" id="share-disabled">Le partage externe est désactivé pour cette fiche.</span>
+                    </span>
+                @endif
+                <a class="btn btn-sm btn-outline-primary" href="{{ route('knowledge.read',$article) }}" target="_blank" rel="noopener noreferrer">Visualiser</a>
                 @can('update',$article)
                     <a class="btn btn-sm btn-outline-secondary" href="{{ route('knowledge.create',['parent'=>$article->id]) }}">＋ Sous-article</a>
-                    <a class="btn btn-sm btn-primary" href="{{ route('knowledge.edit',$article) }}">Modifier</a>
+                    <a class="btn btn-sm btn-primary" href="{{ route('knowledge.edit',$article) }}">{{ $draftsByArticle->has($article->id) ? 'Reprendre le brouillon' : 'Modifier' }}</a>
                 @endcan
             @endif
         </div>
-        <div class="paper">
-            @if (session('status'))
-                <div class="alert alert-success" role="status">{{ session('status') }}</div>
+        <div @class(['paper', 'article-layout' => $withShares || $editing, 'row' => $withShares])>
+            @if (session('status') || (!$withShares && session('share_status')))
+                <div class="alert alert-success" role="status">{{ session('status') ?? session('share_status') }}</div>
             @endif
-            @if ($errors->any())
+            @if ($errors->any() && !($canShare && $errors->hasAny(['email', 'duration'])))
                 <div class="alert alert-danger" role="alert">
                     @foreach ($errors->all() as $error)
                         <div>{{ $error }}</div>
@@ -207,7 +203,7 @@
             @if ($editing)
                 @include('knowledge.editor')
             @elseif ($article)
-                <article>
+                <article @class(['col-xl-8' => $withShares])>
                     <div class="prose">
                         <h1>{{ $article->title }}</h1>
                         {!! $article::renderBody($article->body) !!}
@@ -218,25 +214,67 @@
                             <a class="btn btn-sm btn-outline-primary mb-1" target="_blank" rel="noopener noreferrer" href="{{ $app->url }}">{{ $app->name }} ↗</a>
                         @endforeach
                     @endif
+                    @if ($byParent->has($article->id))
+                        <section class="card bg-body-tertiary mt-4" aria-labelledby="subarticles-title">
+                            <div class="card-body">
+                                <h2 class="card-title h5" id="subarticles-title">Sous-articles</h2>
+                                <ul class="list-unstyled d-grid gap-2 mb-0">
+                                    @foreach ($byParent[$article->id] as $child)
+                                        <li class="d-flex gap-2">
+                                            <span class="text-body-secondary" aria-hidden="true">–</span>
+                                            <a href="{{ route('knowledge.show',$child) }}">{{ $child->title }}</a>
+                                            @if (isset($activeShares[$child->id]))
+                                                @php($count = array_sum($activeShares[$child->id]))
+                                                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle align-self-center">{{ $count }} {{ $count === 1 ? 'lien actif' : 'liens actifs' }}</span>
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        </section>
+                    @endif
                 </article>
-                @if ($byParent->has($article->id))
-                    <section class="card bg-body-tertiary mt-4" aria-labelledby="subarticles-title">
-                        <div class="card-body">
-                            <h2 class="card-title h5" id="subarticles-title">Sous-articles</h2>
-                            <ul class="list-unstyled d-grid gap-2 mb-0">
-                                @foreach ($byParent[$article->id] as $child)
-                                    <li class="d-flex gap-2">
-                                        <span class="text-body-secondary" aria-hidden="true">–</span>
-                                        <a href="{{ route('knowledge.show',$child) }}">{{ $child->title }}</a>
-                                    </li>
-                                @endforeach
-                            </ul>
+                @if ($withShares)
+                    <aside class="col-xl-4 mt-4 mt-xl-0" aria-labelledby="share-title-admin">
+                        <div class="article-shares card bg-body-tertiary px-3" id="share-history">
+                            <div class="d-flex flex-wrap gap-2 align-items-center py-3">
+                                <div class="me-auto">
+                                    <h2 class="h6 fw-semibold mb-0" id="share-title-admin">
+                                        <i class="far fa-share-nodes me-1" aria-hidden="true"></i> Partage externe
+                                    </h2>
+                                    @if ($activeCount)
+                                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle mt-1">{{ $activeCount }} {{ $activeCount === 1 ? 'lien actif' : 'liens actifs' }}</span>
+                                    @endif
+                                </div>
+                                @if ($canShare)
+                                    @include('knowledge.sharing')
+                                @endif
+                            </div>
+                            @if (session('share_status'))
+                                <div class="alert alert-success small p-2 mb-2" role="status">{{ session('share_status') }}</div>
+                            @endif
+                            @if ($shares->isNotEmpty() || $shares->hasPages())
+                                @include('knowledge.share-history')
+                            @endif
+                            @if ($activeCount)
+                                <div class="border-top py-2 small">
+                                    @if ($showHistory)
+                                        <a href="{{ route('knowledge.show', ['article' => $article, 'history' => 0]) }}#share-history">Voir uniquement les liens actifs</a>
+                                    @else
+                                        <a href="{{ route('knowledge.show', $article) }}#share-history">Voir tous les liens</a>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
-                    </section>
+                    </aside>
                 @endif
             @elseif (request()->routeIs('knowledge.settings'))
                 <h1 class="h2">Configuration</h1>
-                <p>Vos articles privés sont visibles uniquement par vous. Les administrateurs gèrent les articles de l’espace commun. Pour déplacer un article, modifiez son parent dans sa fiche. Les sous-articles suivent leur parent.</p>
+                <p>Vos articles privés sont visibles uniquement par vous. Les administrateurs gèrent les articles de l’espace commun.</p>
+                <section class="my-4" id="share-history">
+                    <h2 class="h5">{{ $canPublish ? 'Historique des partages' : 'Mes partages' }}</h2>
+                    @include('knowledge.share-history')
+                </section>
                 <h2 class="h5 mt-4">Articles archivés</h2>
                 @forelse ($archives as $entry)
                     <form class="d-flex align-items-center justify-content-between border-top py-2" method="post" action="{{ route('knowledge.archive',$entry) }}">
@@ -260,6 +298,10 @@
                         <a class="list-group-item list-group-item-action d-flex gap-3 align-items-center py-3" href="{{ route('knowledge.show',$entry) }}">
                             <i class="far fa-file-lines text-body-secondary" aria-hidden="true"></i>
                             <span class="me-auto">{{ $entry->title }}<small class="d-block text-body-secondary">{{ $nodes->get($entry->parent_id)?->title ?? ($entry->shared ? 'Espace de travail' : 'Privée') }}</small></span>
+                            @if (isset($activeShares[$entry->id]))
+                                @php($count = array_sum($activeShares[$entry->id]))
+                                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle"><i class="far fa-share-nodes me-1" aria-hidden="true"></i>{{ $count }} {{ $count === 1 ? 'lien actif' : 'liens actifs' }}</span>
+                            @endif
                             <small class="text-body-secondary">{{ $entry->updated_at->format('d/m/Y') }}</small>
                         </a>
                     @empty

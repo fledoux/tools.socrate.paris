@@ -199,7 +199,7 @@ class XeroxOrderController extends Controller
     {
         return filter_var(config('xerox.to'), FILTER_VALIDATE_EMAIL) !== false
             && filter_var(config('xerox.cc'), FILTER_VALIDATE_EMAIL) !== false
-            && filter_var(config('xerox.reply_to'), FILTER_VALIDATE_EMAIL) !== false
+            && filter_var(config('mail.reply_to.address'), FILTER_VALIDATE_EMAIL) !== false
             && filter_var(config('mail.from.address'), FILTER_VALIDATE_EMAIL) !== false;
     }
 }

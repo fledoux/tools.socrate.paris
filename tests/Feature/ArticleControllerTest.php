@@ -30,7 +30,7 @@ class ArticleControllerTest extends TestCase
         $owner = User::factory()->create();
         $this->actingAs($owner)->get(route('dashboard'))->assertSeeText('Base de connaissances');
         $this->get(route('knowledge.index'))->assertOk()->assertSeeText('Nouvel article');
-        $this->get(route('knowledge.create'))->assertOk()->assertSeeText('Aperçu');
+        $this->get(route('knowledge.create'))->assertOk()->assertSeeText('Enregistrer');
         $app = Application::where('name', 'Gmail')->firstOrFail();
         $this->post(route('knowledge.store'), ['title' => 'Mémo personnel', 'body' => 'Confidentiel', 'position' => 1, 'applications' => [$app->id]])->assertSessionHasNoErrors();
         $article = Article::firstOrFail();
@@ -41,9 +41,24 @@ class ArticleControllerTest extends TestCase
         $this->actingAs($this->admin())->get(route('knowledge.list', ['q' => 'Confidentiel']))->assertOk()->assertDontSeeText('Mémo personnel');
         $this->get(route('applications.index'))->assertDontSeeText('Mémo personnel');
         $this->get(route('knowledge.show', $article))->assertNotFound();
+        $this->get(route('knowledge.read', $article))->assertNotFound();
         $this->get(route('knowledge.edit', $article))->assertNotFound();
         $this->put(route('knowledge.update', $article), [])->assertNotFound();
         $this->patch(route('knowledge.archive', $article))->assertNotFound();
+    }
+
+    public function test_readers_can_open_a_standalone_article_without_creating_or_tracking_a_share(): void
+    {
+        $article = Article::factory()->create(['shared' => true, 'body' => '## Connexion']);
+        $url = route('knowledge.read', $article);
+
+        $this->get($url)->assertRedirect(route('dashboard'));
+        $this->actingAs(User::factory()->create())->get(route('knowledge.show', $article))
+            ->assertSee('href="'.$url.'" target="_blank" rel="noopener noreferrer">Visualiser</a>', false);
+        $this->get($url)->assertOk()->assertSeeText($article->title)->assertSee('<h2>Connexion</h2>', false)
+            ->assertSeeText('Toute rediffusion est interdite.')->assertDontSeeText('Partage externe')
+            ->assertDontSee('data-view-url')->assertDontSee('recordView');
+        $this->assertDatabaseCount('article_shares', 0);
     }
 
     public function test_only_administrators_can_publish_and_readers_can_search_article_content(): void
@@ -53,7 +68,11 @@ class ArticleControllerTest extends TestCase
         $this->actingAs($reader)->post(route('knowledge.store'), $fields)->assertForbidden();
         $this->actingAs($this->admin())->post(route('knowledge.store'), $fields)->assertSessionHasNoErrors();
         $article = Article::firstOrFail();
-        $this->get(route('knowledge.edit', $article))->assertOk()->assertSeeText('Archiver')
+        $this->get(route('knowledge.edit', $article))->assertOk()
+            ->assertSeeInOrder([
+                'id="article-actions"', 'class="btn btn-sm btn-outline-danger" type="submit" form="archive-form">Archiver',
+                '>Annuler</a>', 'id="save-draft"',
+            ], false)
             ->assertSee('aria-label="Édition en cours · La version publiée reste visible"', false)
             ->assertDontSee('aria-label="Article publié"', false);
         $this->actingAs($reader)->get(route('knowledge.show', $article))->assertOk()->assertSee('<table>', false)->assertSee('<h2>Connexion</h2>', false);
@@ -155,11 +174,34 @@ class ArticleControllerTest extends TestCase
 
         foreach ([route('knowledge.create'), route('knowledge.edit', $article)] as $url) {
             $this->get($url)->assertOk()->assertSeeInOrder([
-                'build/knowledge-editor.css', '</head>', 'id="editor-tools"', 'data-article-title', 'build/knowledge-editor.js',
-            ], false);
+                'build/knowledge-editor.css', '</head>', 'id="editor-tools"', 'id="insert-menu"',
+                '<a class="btn btn-sm btn-outline-secondary" href="', '>Annuler</a>', 'id="save-draft"', 'id="save"',
+                'id="article-form" class="row"', 'class="col-xl-4 order-xl-last"', 'id="article-options"',
+                'id="visual-editor" class="col-xl-8"', 'data-article-title', 'build/knowledge-editor.js',
+            ], false)->assertDontSee('data-command="undo"', false)->assertDontSee('data-command="redo"', false)
+                ->assertDontSee('id="preview-toggle"', false)->assertDontSee('id="preview"', false)
+                ->assertDontSee('name="shared"', false);
         }
 
         $this->get(route('knowledge.show', $article))->assertOk()->assertDontSee('build/knowledge-editor.');
+    }
+
+    public function test_admin_can_choose_the_space_only_before_the_first_draft_is_saved(): void
+    {
+        $this->actingAs($this->admin())->get(route('knowledge.create'))->assertOk()
+            ->assertSee('<select class="form-select" id="space" name="shared"', false);
+
+        $fields = ['shared' => 1, 'title' => 'Guide'];
+        $draft = $this->postJson(route('knowledge.store'), ['intent' => 'draft'] + $fields)->assertOk()->json();
+        $this->get($draft['url'])->assertOk()
+            ->assertSee('<input type="hidden" id="space" value="1" name="shared"', false);
+
+        $this->post(route('knowledge.store'), $fields + [
+            'intent' => 'publish', 'draft_id' => $draft['id'], 'draft_version' => $draft['version'],
+        ])->assertSessionHasNoErrors();
+        $this->get(route('knowledge.edit', Article::firstOrFail()))->assertOk()
+            ->assertSee('<input type="hidden" id="space" value="1"', false)
+            ->assertDontSee('name="shared"', false);
     }
 
     public function test_visual_editor_preserves_legacy_articles_and_saves_reordered_blocks(): void
@@ -174,6 +216,24 @@ class ArticleControllerTest extends TestCase
             ->assertRedirect(route('knowledge.show', $article));
         $this->get(route('knowledge.show', $article))->assertOk()->assertSee($html, false);
         $this->get(route('knowledge.edit', $article))->assertOk()->assertSee($html, false);
+    }
+
+    public function test_table_width_is_preserved_per_table_when_saving_and_reopening_an_article(): void
+    {
+        $rows = '<tbody><tr><td><p>Valeur</p></td></tr></tbody></table>';
+        $body = ArticleContent::BLOCKS.'<table data-width="auto" style="min-width:50px">'.$rows
+            .'<table data-width="200%" style="width:200%">'.$rows;
+        $html = '<table data-width="auto">'.$rows.'<table>'.$rows;
+
+        $this->actingAs(User::factory()->create())->post(route('knowledge.store'), [
+            'title' => 'Tableaux', 'position' => 0, 'body' => $body,
+        ])->assertSessionHasNoErrors();
+
+        $article = Article::sole();
+        $this->assertSame(ArticleContent::BLOCKS.$html, $article->body);
+        $this->get(route('knowledge.show', $article))->assertOk()->assertSee($html, false);
+        $this->get(route('knowledge.edit', $article))->assertOk()->assertSee($html, false)
+            ->assertSeeTextInOrder(['Pleine largeur', 'Ajuster au contenu']);
     }
 
     public function test_long_articles_keep_all_paragraphs_through_preview_draft_and_publication(): void
@@ -229,7 +289,8 @@ class ArticleControllerTest extends TestCase
     {
         $body = ArticleContent::BLOCKS.'<p onclick="attack()"><script>attack()</script><a href="javascript:attack()">Test</a><a href="https://example.org">Aide</a><img src="x" onerror="attack()"></p>';
         $this->actingAs(User::factory()->create())->post(route('knowledge.preview'), ['body' => $body])
-            ->assertOk()->assertSee('href="https://example.org"', false)->assertDontSee('attack()')->assertSeeText('Test');
+            ->assertOk()->assertSee('href="https://example.org" target="_blank" rel="noopener noreferrer"', false)
+            ->assertDontSee('attack()')->assertSeeText('Test');
         $this->post(route('knowledge.store'), ['title' => 'Article', 'position' => 1, 'body' => $body])->assertSessionHasNoErrors();
         $article = Article::firstOrFail();
         $this->assertStringNotContainsString('attack()', $article->body);
@@ -360,8 +421,10 @@ class ArticleControllerTest extends TestCase
         $link = route('applications.open', $app, false);
         $this->actingAs($user)->get(route('knowledge.create'))->assertSee($link, false)
             ->assertSeeText('Signature Gmail')->assertDontSeeText('Catalogue Xerox');
-        $fields = ['title' => 'Lien', 'position' => 0, 'body' => ArticleContent::BLOCKS.'<a href="'.$link.'">Ouvrir</a>'];
+        $fields = ['title' => 'Lien', 'position' => 0, 'body' => ArticleContent::BLOCKS.'<a href="'.$link.'" target="_self">Ouvrir</a>'];
         $this->post(route('knowledge.store'), $fields)->assertSessionHasNoErrors();
+        $this->get(route('knowledge.show', Article::sole()))
+            ->assertSee('href="'.$link.'" target="_blank" rel="noopener noreferrer"', false);
         $this->get($link)->assertRedirect($app->url);
         $app->url = 'https://edition.example.org';
         $app->save();
@@ -413,7 +476,12 @@ class ArticleControllerTest extends TestCase
             'applications' => [Application::where('name', 'Gmail')->firstOrFail()->id]];
         $url = route('knowledge.update', $article);
         $draft = $this->actingAs($author)->putJson($url, ['intent' => 'draft'] + $fields)->assertOk()->json();
+        $this->get(route('knowledge.show', $article))->assertOk()->assertSeeText('Version initiale')
+            ->assertDontSeeText('Texte confidentiel')->assertSeeText('Reprendre le brouillon')
+            ->assertSee('fa-check small text-success" role="img" title="Article publié · Vous avez un brouillon"', false)
+            ->assertDontSee('Édition en cours');
         $this->get(route('knowledge.edit', $article))->assertOk()->assertSeeText('Texte confidentiel')
+            ->assertSeeText('Enregistrer le brouillon')->assertSee('id="save"', false)
             ->assertSee('aria-label="Édition en cours · La version publiée reste visible"', false);
         $this->get(route('knowledge.index'))->assertOk()
             ->assertSee('aria-label="Article publié · Vous avez un brouillon"', false);
@@ -424,6 +492,7 @@ class ArticleControllerTest extends TestCase
         $this->get(route('knowledge.list', ['q' => 'confidentiel']))->assertSeeText('Aucun article trouvé.');
         $this->actingAs($author)->put($url, ['intent' => 'publish', 'draft_id' => $draft['id'], 'draft_version' => 1] + $fields)->assertRedirect();
         $this->assertDatabaseCount('article_drafts', 0);
+        $this->get(route('knowledge.show', $article))->assertOk()->assertSeeText('Modifier')->assertDontSeeText('Reprendre le brouillon');
         $this->get(route('knowledge.index'))->assertOk()->assertSee('aria-label="Article publié"', false);
         $this->actingAs($reader)->get(route('knowledge.show', $article))->assertSeeText('Texte confidentiel');
         $this->get(route('applications.index'))->assertSee('Version future');

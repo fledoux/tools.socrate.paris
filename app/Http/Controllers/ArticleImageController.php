@@ -50,12 +50,6 @@ class ArticleImageController extends Controller
             abort_unless($request->user()->can('view', $article) && in_array($file->id, ArticleImages::ids($article->body), true), 404);
         }
 
-        $disk = Storage::disk('local');
-        abort_unless($disk->exists($file->path), 404);
-
-        return $disk->response($file->path, null, [
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return ArticleImages::response($file->path);
     }
 }

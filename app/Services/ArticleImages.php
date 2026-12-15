@@ -5,11 +5,24 @@ namespace App\Services;
 use App\Models\Article;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ArticleImages
 {
+    public static function response(string $path): StreamedResponse
+    {
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+
+        return $disk->response($path, null, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public static function url(string $id): string
     {
         return route('knowledge.images.show', ['image' => $id], false);

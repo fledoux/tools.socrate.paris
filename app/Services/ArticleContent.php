@@ -122,6 +122,9 @@ class ArticleContent
                 continue;
             }
             $attributes = '';
+            if ($tag === 'table' && $node->getAttribute('data-width') === 'auto') {
+                $attributes = ' data-width="auto"';
+            }
             if ($tag === 'span') {
                 $color = $node->getAttribute('data-color') ?? '';
                 if (preg_match('/^#[a-f0-9]{6}$/iD', $color)) {
@@ -135,7 +138,7 @@ class ArticleContent
 
                     continue;
                 }
-                $attributes = ' href="'.e($href).'" rel="noopener noreferrer"';
+                $attributes = ' href="'.e($href).'" target="_blank" rel="noopener noreferrer"';
             }
             if ($tag === 'ol' && ctype_digit($node->getAttribute('start') ?? '')) {
                 $attributes = ' start="'.(int) $node->getAttribute('start').'"';

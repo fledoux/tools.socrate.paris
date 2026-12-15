@@ -17,7 +17,10 @@ export function draftSaving(form, uploading, syncBody) {
     function updateButtons() {
         publish.disabled = draftButton.disabled = saving || uploading() || Boolean(conflict);
         discard.disabled = saving || uploading();
-        space.options[0].disabled = saving || Boolean(draftId.value);
+        if (space instanceof HTMLSelectElement) {
+            space.options[0].disabled = saving || Boolean(draftId.value);
+            space.closest('label').hidden = Boolean(draftId.value);
+        }
     }
 
     function changed() {

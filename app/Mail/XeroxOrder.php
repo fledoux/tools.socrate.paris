@@ -30,7 +30,7 @@ class XeroxOrder
         $message->CharSet = PHPMailer::CHARSET_UTF8;
         $message->Encoding = PHPMailer::ENCODING_QUOTED_PRINTABLE;
         $message->setFrom($sender, config('mail.from.name'));
-        $message->addReplyTo(config('xerox.reply_to'));
+        $message->addReplyTo(config('mail.reply_to.address'));
         $message->addAddress($commercial);
 
         foreach ($copies as $copy) {

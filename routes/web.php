@@ -5,13 +5,16 @@ use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\ApplicationFavoriteController;
 use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\ArticleImageController;
+use App\Http\Controllers\ArticleShareController;
 use App\Http\Controllers\GmailSignatureController;
 use App\Http\Controllers\GoogleLoginController;
 use App\Http\Controllers\GroupController;
+use App\Http\Controllers\SharedArticleController;
 use App\Http\Controllers\SupportRequestController;
 use App\Http\Controllers\XeroxCatalogController;
 use App\Http\Controllers\XeroxOrderController;
 use App\Http\Controllers\XeroxOrderHistoryController;
+use App\Models\Article;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
@@ -99,6 +102,12 @@ Route::middleware(['auth', 'can:manage-applications'])->prefix('administration/a
     Route::post('/{directory}/{id?}', [ApplicationAdminController::class, 'directory'])->whereIn('directory', ['agencies', 'application_categories'])->whereNumber('id')->name('directory');
 });
 
+Route::prefix('partage/{token}')->whereUuid('token')->name('shared-article.')->controller(SharedArticleController::class)->group(function (): void {
+    Route::get('/', 'show')->name('show');
+    Route::get('/images/{image}', 'image')->whereUuid('image')->name('image');
+    Route::post('/consultation', 'viewed')->middleware('throttle:60,1')->name('viewed');
+});
+
 Route::middleware('auth')->prefix('connaissances')->name('knowledge.')->controller(ArticleController::class)->group(function (): void {
     Route::get('/', 'index')->name('index');
     Route::get('/articles', 'index')->name('list');
@@ -110,6 +119,11 @@ Route::middleware('auth')->prefix('connaissances')->name('knowledge.')->controll
     Route::delete('/brouillons/{draft}', 'discard')->whereNumber('draft')->name('draft.discard');
     Route::post('/', 'save')->name('store');
     Route::get('/{article}', 'index')->whereNumber('article')->can('view', 'article')->name('show');
+    Route::get('/{article}/visualiser', 'read')->whereNumber('article')->can('view', 'article')->name('read');
+    Route::post('/{article}/partages', [ArticleShareController::class, 'store'])->can('view', 'article')->middleware('throttle:10,1')->name('shares.store');
+    Route::delete('/{article}/partages/{share}', [ArticleShareController::class, 'destroy'])->whereNumber('share')->can('view', 'article')->name('shares.destroy');
+    Route::delete('/{article}/partages/{share}/historique', [ArticleShareController::class, 'purge'])
+        ->whereNumber('share')->can('publish', Article::class)->name('shares.purge');
     Route::get('/{article}/modifier', 'index')->can('update', 'article')->name('edit');
     Route::put('/{article}', 'save')->can('update', 'article')->name('update');
     Route::patch('/{article}/ordre', 'reorder')->can('update', 'article')->name('reorder');

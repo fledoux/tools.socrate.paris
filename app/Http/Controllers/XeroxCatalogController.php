@@ -14,7 +14,7 @@ class XeroxCatalogController extends Controller
 {
     public function index(): View
     {
-        return view('xerox-catalog', [
+        return view('xerox.catalog', [
             'product' => new XeroxProduct,
             'products' => XeroxProduct::query()->orderBy('name')->orderBy('reference')->get(),
         ]);
@@ -29,7 +29,7 @@ class XeroxCatalogController extends Controller
 
     public function edit(XeroxProduct $product): View
     {
-        return view('xerox-catalog', ['product' => $product]);
+        return view('xerox.catalog', ['product' => $product]);
     }
 
     public function update(Request $request, XeroxProduct $product): RedirectResponse

@@ -77,6 +77,9 @@
                             <div class="d-flex flex-wrap gap-2 align-items-center mt-auto small">
                                 <span class="badge text-bg-light border">{{ $app::SCOPES[$app->visibility] }}</span>
                                 <span class="searchable text-body-secondary">{{ $categories[$app->category_id] }}</span>
+                                @foreach ($guides->get($app->id, []) as $guide)
+                                    <a class="text-break" href="{{ route('knowledge.show', $guide) }}"><i class="far fa-book-open" aria-hidden="true"></i> {{ $guide->title }}</a>
+                                @endforeach
                                 @if ($app->documentation)
                                     <a href="{{ $app->documentation }}" target="_blank" rel="noopener noreferrer">Documentation ↗</a>
                                 @endif

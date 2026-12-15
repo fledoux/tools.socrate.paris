@@ -6,8 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tableau de bord · {{ config('app.name') }}</title>
     @include('partials.color-mode')
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
-        integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+    @include('partials.bootstrap')
     @include('partials.font-awesome')
 </head>
 
@@ -25,7 +24,7 @@
                 <section class="card">
                     <div class="card-body p-4">
                         <h2 class="h5 d-flex align-items-center gap-2">
-                            <img src="https://ssl.gstatic.com/ui/v1/icons/mail/rfr/gmail.ico" width="20"
+                            <img src="{{ asset('assets/img/applications/gmail.svg') }}" width="20"
                                 height="20" alt="">
                             Signature Gmail
                         </h2>
@@ -65,7 +64,18 @@
                     <section class="card">
                         <div class="card-body p-4">
                             <h2 class="h5 mb-3"><i class="far fa-print me-2" aria-hidden="true"></i> Consommables Xerox</h2>
-                            @include('partials.xerox-levels')
+                            @include('xerox.levels')
+                        </div>
+                    </section>
+                </div>
+            @endif
+            @if ($knowledgeAvailable)
+                <div class="col-md-6 col-lg-4">
+                    <section class="card">
+                        <div class="card-body p-4">
+                            <h2 class="h5"><i class="far fa-book-open me-2" aria-hidden="true"></i> Connaissances</h2>
+                            <p class="text-body-secondary">Consultez les procédures du groupe et organisez vos notes privées.</p>
+                            <a class="btn btn-primary" href="{{ route('knowledge.index') }}">Base de connaissances</a>
                         </div>
                     </section>
                 </div>

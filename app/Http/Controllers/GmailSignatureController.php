@@ -18,7 +18,7 @@ class GmailSignatureController extends Controller
 {
     public function index(Request $request): View
     {
-        return view('gmail-signatures', ['templates' => array_keys($this->templates()), 'profile' => $request->user()]);
+        return view('signature.index', ['templates' => array_keys($this->templates()), 'profile' => $request->user()]);
     }
 
     public function saveProfile(Request $request): JsonResponse
@@ -167,7 +167,7 @@ class GmailSignatureController extends Controller
      */
     private function templates(): array
     {
-        $directory = resource_path('views/signature');
+        $directory = resource_path('views/signature/templates');
         $templates = [];
 
         if (File::isDirectory($directory)) {

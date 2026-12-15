@@ -1,0 +1,112 @@
+@php
+    $isShared = $draft || ($article?->shared ?? ($canPublish && old('shared', $parent?->shared ?? request()->boolean('shared'))));
+    $selectedParent = old('parent_id', $draft ? $draft->parent_id : ($article ? $article->parent_id : $parent?->id));
+    $conflict = $draft && $article && ($draft->article_version !== $article->version || $article->archived);
+@endphp
+<form method="post" id="article-form" data-article="{{ $article?->id }}" action="{{ $article ? route('knowledge.update', $article) : route('knowledge.store') }}">
+    @csrf
+    @if ($article)
+        @method('PUT')
+        <input type="hidden" name="version" value="{{ old('version', $draft?->article_version ?? $article->version) }}">
+        <input type="hidden" name="original_parent_id" value="{{ old('original_parent_id', $article->parent_id) }}">
+    @endif
+    <input type="hidden" name="title" id="title" value="{{ old('title', $draft?->title ?? $article?->title) }}">
+    <input type="hidden" name="draft_id" value="{{ old('draft_id', $draft?->id) }}">
+    <input type="hidden" name="draft_version" value="{{ old('draft_version', $draft?->version) }}">
+    <div id="draft-info" class="small text-body-secondary mb-3" @unless ($isShared) hidden @endunless>
+        <span id="draft-status" role="status">{{ $draft ? 'Brouillon enregistré' : 'Brouillon' }}</span> · Vous seul voyez vos modifications avant publication.
+    </div>
+    @if ($conflict)
+        <div class="alert alert-warning" role="alert" id="draft-conflict">L’article publié a changé ou a été archivé. Copiez votre texte avant de supprimer ce brouillon pour repartir de la dernière version.</div>
+    @endif
+    <section id="article-options" class="small p-3 mb-4 bg-body-tertiary rounded-3" @unless ($errors->any()) hidden @endunless>
+        <h2 class="h6 mb-3">Options de l’article</h2>
+        <div class="row g-2 mb-3">
+            <label class="col-sm-4">Espace
+                <select class="form-select" id="space" name="shared" @disabled($article || !$canPublish)>
+                    <option value="0">Privée</option>
+                    @if ($canPublish)
+                        <option value="1" @selected($isShared)>Espace de travail</option>
+                    @endif
+                </select>
+            </label>
+            <label class="col-sm-8">Article parent
+                <select id="parent" class="form-select" name="parent_id">
+                    <option value="">À la racine</option>
+                    @foreach ($nodes as $node)
+                        @if ($node->id !== $article?->id && (!$node->shared || $canPublish))
+                            <option data-space="{{ (int) $node->shared }}" value="{{ $node->id }}" @selected($selectedParent == $node->id)>{{ $node->title }}</option>
+                        @endif
+                    @endforeach
+                </select>
+            </label>
+        </div>
+        <p class="form-text" id="audience"></p>
+        @if ($applications->isNotEmpty())
+            <details class="my-3">
+                <summary>Applications liées</summary>
+                <div class="form-text">Cochez une application pour afficher cet article sur sa fiche et ajouter un raccourci sous l’article.</div>
+                <div class="row row-cols-1 row-cols-sm-2 g-2 mt-1">
+                    @foreach ($applications as $app)
+                        <label class="col" @if ($app->visibility === 'personal') data-personal @endif>
+                            <input type="checkbox" name="applications[]" value="{{ $app->id }}"
+                                @checked(in_array($app->id, (array) old('applications', $errors->any() ? [] : $linked)))>
+                            {{ $app->name }}
+                        </label>
+                    @endforeach
+                </div>
+            </details>
+        @endif
+        <button type="submit" form="discard-form" id="discard" class="btn btn-sm btn-outline-danger" @unless ($draft) hidden @endunless>Supprimer le brouillon</button>
+        @if ($article && !$article->archived)
+            <button class="btn btn-sm btn-outline-danger" type="submit" form="archive-form">Archiver</button>
+        @endif
+    </section>
+    @include('knowledge.blocks')
+</form>
+<form method="post" id="discard-form" @if ($draft) action="{{ route('knowledge.draft.discard', $draft->id) }}" @endif
+      onsubmit="return confirm('Supprimer ce brouillon et ses modifications ?')">
+    @csrf @method('DELETE')
+    <input type="hidden" name="version" value="{{ $draft?->version }}">
+</form>
+@if ($article)
+    <form method="post" id="archive-form" action="{{ route('knowledge.archive', $article) }}"
+          onsubmit="return confirm('Archiver cet article ? Vous pourrez le restaurer dans Configuration.')">
+        @csrf @method('PATCH')
+        <input type="hidden" name="version" value="{{ $article->version }}">
+    </form>
+@endif
+@include('knowledge.link-picker')
+@push('scripts')
+<script>
+    const space = document.getElementById('space');
+    const options = document.getElementById('article-options');
+    const optionsToggle = document.getElementById('options-toggle');
+    function showOptions(show) {
+        options.hidden = !show;
+        optionsToggle.setAttribute('aria-expanded', String(show));
+    }
+    optionsToggle.addEventListener('click', () => showOptions(options.hidden));
+    options.addEventListener('invalid', () => showOptions(true), true);
+    function updateSpace() {
+        const shared = space.value === '1';
+        document.querySelectorAll('#parent [data-space]').forEach(option => {
+            option.hidden = option.disabled = option.dataset.space !== space.value;
+            if (option.disabled && option.selected) document.getElementById('parent').value = '';
+        });
+        document.querySelectorAll('[data-personal]').forEach(label => {
+            label.hidden = label.querySelector('input').disabled = shared;
+        });
+        document.getElementById('space-label').textContent = shared ? 'Espace de travail' : 'Privée';
+        document.getElementById('save').textContent = shared ? 'Publier pour le groupe' : 'Enregistrer';
+        document.getElementById('save-draft').hidden = !shared;
+        document.getElementById('draft-info').hidden = !shared;
+        space.options[0].disabled = Boolean(document.getElementById('article-form').elements.draft_id.value);
+        document.getElementById('audience').textContent = shared
+            ? 'Tous les collaborateurs pourront lire cet article dès sa publication.'
+            : 'Vous seul pourrez lire cet article.';
+    }
+    space.addEventListener('change', updateSpace);
+    updateSpace();
+</script>
+@endpush

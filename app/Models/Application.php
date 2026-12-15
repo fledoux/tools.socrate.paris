@@ -93,6 +93,6 @@ class Application extends Model
 
         $host = strtolower(parse_url($this->url, PHP_URL_HOST));
 
-        return self::localIcons()[$host] ?? 'https://www.google.com/s2/favicons?sz=128&domain='.rawurlencode($host);
+        return self::localIcons()[$host] ?? null;
     }
 }

@@ -5,8 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Signature Gmail · {{ config('app.name') }}</title>
     @include('partials.color-mode')
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
-          integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+    @include('partials.bootstrap')
     @include('partials.font-awesome')
 </head>
 <body class="bg-body-tertiary">
@@ -119,7 +118,7 @@
                             <li>Ouvrez un <strong>nouveau message</strong> dans Gmail pour vérifier votre signature. Si nécessaire, sélectionnez-la à l’aide de l’icône en forme de stylo.</li>
                         </ol>
                         <a class="btn btn-outline-primary d-inline-flex align-items-center gap-2" href="https://mail.google.com/">
-                            <img src="https://ssl.gstatic.com/ui/v1/icons/mail/rfr/gmail.ico" width="18" height="18" alt="">
+                            <img src="{{ asset('assets/img/applications/gmail.svg') }}" width="18" height="18" alt="">
                             Ouvrir Gmail
                         </a>
                     </div>
@@ -128,8 +127,7 @@
         </div>
     </main>
 
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"
-            integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+    @include('partials.jquery')
     <script>
         const form = $('#signature-form');
         const profileFields = form.find('input[name]:not([type=hidden], [type=checkbox]), textarea[name], select');

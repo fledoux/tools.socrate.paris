@@ -48,7 +48,7 @@
             @endif
             <div>
                 <label><input type="checkbox" name="favicon" value="1" @checked(old('favicon', $errors->any() ? false : ($application->favicon)))>
-                    Utiliser l’icône automatique si aucun logo n’est fourni (domaine transmis à Google uniquement si l’icône locale est absente)</label>
+                    Utiliser l’icône locale si elle est disponible</label>
                 <img hidden id="preview" referrerpolicy="no-referrer" alt="" width="24" height="24">
             </div>
         </div>
@@ -123,7 +123,7 @@
         try {
             const url = new URL($('[name=url]').val());
             if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
-                image.attr('src', localIcons[url.hostname] ?? 'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(url.hostname)).prop('hidden', false);
+                if (Object.hasOwn(localIcons, url.hostname)) image.attr('src', localIcons[url.hostname]).prop('hidden', false);
             }
         } catch {}
     }

@@ -43,7 +43,7 @@ class XeroxOrder
         }
 
         $message->Subject = 'Groupe Socrate – Commande de consommables Xerox';
-        $message->Body = view('xerox-order-mail', ['lines' => $lines, 'requesterName' => $requesterName])->render();
+        $message->Body = view('xerox.order-mail', ['lines' => $lines, 'requesterName' => $requesterName])->render();
         $message->preSend();
 
         $this->ses->sendRawEmail([

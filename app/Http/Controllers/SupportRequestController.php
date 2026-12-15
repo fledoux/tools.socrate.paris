@@ -21,7 +21,7 @@ class SupportRequestController extends Controller
 {
     public function index(Request $request, OdooHelpdesk $helpdesk): View
     {
-        return view('support-request', [
+        return view('support.request', [
             'supportAvailable' => $helpdesk->isConfigured(),
             'requestToken' => $request->session()->remember('support_request_token', fn (): string => Str::random(40)),
         ]);
@@ -48,7 +48,7 @@ class SupportRequestController extends Controller
             }
         }
 
-        return response()->view('support-request-history', ['tickets' => $tickets, 'error' => $error], 200, [
+        return response()->view('support.history', ['tickets' => $tickets, 'error' => $error], 200, [
             'Cache-Control' => 'no-store, private',
         ]);
     }

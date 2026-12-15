@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Article;
+use App\Models\User;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class ArticleDrafts
+{
+    public static function ownedBy(User $user): Builder
+    {
+        return DB::table('article_drafts')->where('user_id', $user->id);
+    }
+
+    public static function editorUrl(object $draft): string
+    {
+        return $draft->article_id
+            ? route('knowledge.edit', $draft->article_id)
+            : route('knowledge.create', ['draft' => $draft->id]);
+    }
+
+    public static function locked(User $user, ?int $articleId, int $id, int $version): ?object
+    {
+        if (! $id && ! $articleId) {
+            return null;
+        }
+
+        $query = self::ownedBy($user)->where('article_id', $articleId)->lockForUpdate();
+        $draft = $id ? $query->where('id', $id)->first() : $query->first();
+        abort_if($id && ! $draft, 404);
+        if ($draft && (! $id || $draft->version !== $version)) {
+            throw ValidationException::withMessages(['draft_version' => 'Le brouillon a changé dans un autre onglet. Copiez votre texte avant de recharger.']);
+        }
+
+        return $draft;
+    }
+
+    /** @param list<int|string> $applications */
+    public static function save(User $user, Article $entry, array $applications, ?object $draft): object
+    {
+        $data = [
+            'title' => $entry->title,
+            'body' => $entry->body,
+            'parent_id' => $entry->parent_id,
+            'applications' => json_encode(array_values($applications), JSON_THROW_ON_ERROR),
+            'updated_at' => now(),
+            'version' => ($draft?->version ?? 0) + 1,
+        ];
+
+        if ($draft) {
+            $id = $draft->id;
+            self::ownedBy($user)->where('id', $id)->update($data);
+        } else {
+            $id = DB::table('article_drafts')->insertGetId($data + [
+                'user_id' => $user->id,
+                'article_id' => $entry->id,
+                'article_version' => $entry->version,
+                'created_at' => now(),
+            ]);
+        }
+
+        return (object) ['id' => $id, 'article_id' => $entry->id, 'version' => $data['version']];
+    }
+}

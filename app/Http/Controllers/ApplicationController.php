@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SaveApplicationRequest;
 use App\Models\Application;
+use App\Models\Article;
 use App\Models\Group;
 use App\Services\ApplicationAudit;
 use Illuminate\Http\RedirectResponse;
@@ -23,10 +24,19 @@ class ApplicationController extends Controller
         return view('applications.index', [
             'sections' => ['favorites' => $favorites->map(fn (int $id): Application => $apps[$id]), 'group' => $apps->where('visibility', 'group'), 'agency' => $apps->where('visibility', 'agency'), 'personal' => $apps->where('visibility', 'personal')],
             'favorites' => $favorites,
+            'guides' => Article::available() ? Article::visibleTo($user)
+                ->join('application_article', 'articles.id', '=', 'application_article.article_id')
+                ->whereIn('application_id', $apps->keys())->orderBy('title')
+                ->get(['articles.id', 'title', 'application_id'])->groupBy('application_id') : collect(),
             'categories' => DB::table('application_categories')->orderBy('name')->pluck('name', 'id'),
             'agencies' => DB::table('agencies')->whereIn('id', Application::agencyIds($user))->pluck('name', 'id'),
             'decisions' => DB::table('application_decisions')->where('user_id', $user->id)->latest('id')->get(),
         ]);
+    }
+
+    public function open(Application $application): RedirectResponse
+    {
+        return redirect()->away($application->url, 302, ['Cache-Control' => 'private, no-store', 'Referrer-Policy' => 'no-referrer']);
     }
 
     public function form(Request $request, ?Application $application = null): View

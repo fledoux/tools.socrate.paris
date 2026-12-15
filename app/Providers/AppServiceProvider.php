@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Application;
+use App\Models\Article;
 use App\Models\Group;
 use App\Models\User;
 use Aws\Ses\SesClient;
@@ -49,6 +50,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-application', fn (User $user, Application $application): bool => Application::visibleTo($user)->whereKey($application->id)->exists());
         Gate::define('manage-xerox-catalog', fn (User $user): bool => $user->belongsToGroup(Group::ADMIN));
         Gate::define('manage-xerox-orders', fn (User $user): bool => $user->belongsToGroup(Group::ADMIN));
+        Gate::define('place-xerox-orders', fn (User $user): bool => config('xerox.orders_enabled', false) && $user->can('manage-xerox-orders'));
 
         View::composer('dashboard', function (BladeView $view): void {
             $user = request()->user();
@@ -58,6 +60,7 @@ class AppServiceProvider extends ServiceProvider
                 ->get()
                 ->keyBy('id');
 
+            $view->with('knowledgeAvailable', Article::available());
             $view->with('favoriteApplications', $ids->map(fn (int $id): ?Application => $favorites->get($id))->filter());
         });
 

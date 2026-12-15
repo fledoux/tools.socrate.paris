@@ -14,6 +14,7 @@ class XeroxCatalogControllerTest extends TestCase
 
     public function test_an_administrator_can_manage_the_products_available_to_order(): void
     {
+        config(['xerox.orders_enabled' => true]);
         $admin = User::factory()->create();
         $admin->groups()->attach(Group::query()->where('slug', Group::ADMIN)->firstOrFail());
 

@@ -1,0 +1,25 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "assets": "node resources/js/vendor-assets.mjs",
+        "postinstall": "npm run assets",
+        "build": "node resources/js/build.mjs",
+        "build:plesk": "node resources/js/build.mjs && zip -q storage/app/private/plesk-assets.zip public/build/bootstrap.min.css public/build/jquery.min.js public/build/knowledge-editor.css public/build/knowledge-editor.js public/build/knowledge-tree.js"
+    },
+    "dependencies": {
+        "@floating-ui/dom": "^1.7.0",
+        "@tiptap/core": "^3.15.0",
+        "@tiptap/extension-bubble-menu": "^3.15.0",
+        "@tiptap/extension-drag-handle": "^3.15.0",
+        "@tiptap/extension-image": "^3.15.0",
+        "@tiptap/extension-table": "^3.15.0",
+        "@tiptap/pm": "^3.15.0",
+        "@tiptap/starter-kit": "^3.15.0",
+        "bootstrap": "~5.3.8",
+        "jquery": "3.7.1"
+    },
+    "devDependencies": {
+        "esbuild": "^0.27.0"
+    }
+}

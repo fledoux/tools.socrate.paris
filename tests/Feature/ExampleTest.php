@@ -33,7 +33,7 @@ class ExampleTest extends TestCase
 
     public function test_the_homepage_displays_google_login_for_a_guest(): void
     {
-        $this->get('/')->assertOk()->assertViewIs('google-login')->assertSee(route('google.redirect'));
+        $this->get('/')->assertOk()->assertViewIs('auth.login')->assertSee(route('google.redirect'));
     }
 
     public function test_the_old_login_address_redirects_to_the_homepage(): void
@@ -45,6 +45,6 @@ class ExampleTest extends TestCase
     {
         $this->actingAs(User::factory()->create())->post(route('logout'))->assertRedirect('/');
         $this->assertGuest();
-        $this->get('/')->assertOk()->assertViewIs('google-login');
+        $this->get('/')->assertOk()->assertViewIs('auth.login');
     }
 }

@@ -28,6 +28,7 @@ class XeroxOrderControllerTest extends TestCase
         parent::setUp();
 
         config([
+            'xerox.orders_enabled' => true,
             'xerox.to' => 'commercial@example.com',
             'xerox.cc' => 'copie@example.com',
             'xerox.reply_to' => 'it@agencesocrate.com',
@@ -160,6 +161,21 @@ class XeroxOrderControllerTest extends TestCase
             ->assertJsonPath('4.wasteStatus', 'Plein');
     }
 
+    public function test_disabled_ordering_blocks_even_administrators_without_hiding_supply_levels_or_history(): void
+    {
+        config(['xerox.orders_enabled' => false, 'xerox.snmp_host' => 'printer.test', 'xerox.snmp_community' => 'test']);
+        $this->actingAs($this->createAdministrator());
+        $this->get(route('dashboard'))->assertOk()->assertSeeText('Consommables Xerox')->assertDontSeeText('Commander');
+        $this->get(route('xerox-order.history'))->assertOk()->assertDontSeeText('Retour aux consommables');
+        $this->get(route('xerox-catalog.index'))->assertOk()->assertDontSeeText('Voir le formulaire de commande');
+        $this->get(route('knowledge.create'))->assertOk()->assertDontSeeText('Commander des consommables Xerox');
+        $this->get(route('xerox-order'))->assertForbidden();
+        $this->post(route('xerox-order.cart.add'))->assertForbidden();
+        $this->post(route('xerox-order.cart.update'))->assertForbidden();
+        $this->post(route('xerox-order.store'))->assertForbidden();
+        $this->assertDatabaseCount('xerox_orders', 0);
+    }
+
     public function test_a_guest_cannot_access_or_submit_the_form(): void
     {
         $this->get(route('xerox-order'))->assertRedirect(route('dashboard'));
@@ -215,7 +231,6 @@ class XeroxOrderControllerTest extends TestCase
             'last_name' => 'Ledoux',
         ]);
         $user->groups()->attach(Group::query()->where('slug', Group::ADMIN)->firstOrFail());
-        $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSeeText('Commander');
         $black = XeroxProduct::factory()->create(['reference' => 'REF-A', 'name' => 'Toner noir']);
         $cyan = XeroxProduct::factory()->create(['reference' => 'REF-B', 'name' => 'Toner cyan']);
         $yellow = XeroxProduct::factory()->create(['reference' => 'REF-C', 'name' => 'Toner jaune']);

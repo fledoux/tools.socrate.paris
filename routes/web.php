@@ -3,6 +3,8 @@
 use App\Http\Controllers\ApplicationAdminController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\ApplicationFavoriteController;
+use App\Http\Controllers\ArticleController;
+use App\Http\Controllers\ArticleImageController;
 use App\Http\Controllers\GmailSignatureController;
 use App\Http\Controllers\GoogleLoginController;
 use App\Http\Controllers\SupportRequestController;
@@ -14,7 +16,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
 
 Route::get('/', function (Request $request): View {
-    return view($request->user() ? 'dashboard' : 'google-login');
+    return view($request->user() ? 'dashboard' : 'auth.login');
 })->name('dashboard');
 Route::permanentRedirect('/connexion', '/');
 Route::get('/auth/google', [GoogleLoginController::class, 'redirect'])->middleware('throttle:20,1')->name('google.redirect');
@@ -44,7 +46,7 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('throttle:10,1')
         ->name('support-request.resolve');
     Route::get('/commande-xerox/niveaux', [XeroxOrderController::class, 'levels'])->name('xerox-order.levels');
-    Route::middleware('can:manage-xerox-orders')->group(function (): void {
+    Route::middleware('can:place-xerox-orders')->group(function (): void {
         Route::get('/commande-xerox', [XeroxOrderController::class, 'index'])->block()->name('xerox-order');
         Route::post('/commande-xerox/panier/ajouter', [XeroxOrderController::class, 'add'])->block()->name('xerox-order.cart.add');
         Route::post('/commande-xerox/panier', [XeroxOrderController::class, 'updateCart'])->block()->name('xerox-order.cart.update');
@@ -71,6 +73,7 @@ Route::middleware('auth')->prefix('mes-applications')->name('applications.')->gr
     Route::get('/', [ApplicationController::class, 'index'])->name('index');
     Route::get('/ajouter', [ApplicationController::class, 'form'])->name('create');
     Route::post('/', [ApplicationController::class, 'save'])->name('store');
+    Route::get('/{application}/ouvrir', [ApplicationController::class, 'open'])->whereNumber('application')->can('view-application', 'application')->name('open');
     Route::get('/{application}/modifier', [ApplicationController::class, 'form'])->can('edit-application', 'application')->name('edit');
     Route::put('/{application}', [ApplicationController::class, 'save'])->can('edit-application', 'application')->name('update');
     Route::delete('/{application}', [ApplicationController::class, 'destroy'])->can('edit-application', 'application')->name('destroy');
@@ -83,4 +86,21 @@ Route::middleware(['auth', 'can:manage-applications'])->prefix('administration/a
     Route::get('/ajouter', [ApplicationController::class, 'form'])->name('create');
     Route::post('/', [ApplicationController::class, 'save'])->name('store');
     Route::post('/{directory}/{id?}', [ApplicationAdminController::class, 'directory'])->whereIn('directory', ['agencies', 'application_categories'])->whereNumber('id')->name('directory');
+});
+
+Route::middleware('auth')->prefix('connaissances')->name('knowledge.')->controller(ArticleController::class)->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::get('/articles', 'index')->name('list');
+    Route::get('/configuration', 'index')->name('settings');
+    Route::get('/nouveau', 'index')->name('create');
+    Route::post('/images', [ArticleImageController::class, 'store'])->middleware('throttle:30,1')->name('images.store');
+    Route::get('/images/{image}', [ArticleImageController::class, 'show'])->whereUuid('image')->name('images.show');
+    Route::post('/apercu', 'preview')->middleware('throttle:60,1')->name('preview');
+    Route::delete('/brouillons/{draft}', 'discard')->whereNumber('draft')->name('draft.discard');
+    Route::post('/', 'save')->name('store');
+    Route::get('/{article}', 'index')->whereNumber('article')->can('view', 'article')->name('show');
+    Route::get('/{article}/modifier', 'index')->can('update', 'article')->name('edit');
+    Route::put('/{article}', 'save')->can('update', 'article')->name('update');
+    Route::patch('/{article}/ordre', 'reorder')->can('update', 'article')->name('reorder');
+    Route::patch('/{article}/archive', 'archive')->can('update', 'article')->name('archive');
 });

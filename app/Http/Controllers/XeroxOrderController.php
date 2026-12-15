@@ -28,14 +28,14 @@ class XeroxOrderController extends Controller
 
     public function index(Request $request): View
     {
-        Gate::authorize('manage-xerox-orders');
+        Gate::authorize('place-xerox-orders');
 
         $products = XeroxProduct::query()->orderBy('name')->orderBy('reference')->get()->keyBy('id');
         $cart = $request->session()->get('xerox_cart', []);
         $availableCart = array_intersect_key($cart, $products->all());
         $request->session()->put('xerox_cart', $availableCart);
 
-        return view('xerox-order', [
+        return view('xerox.order', [
             'products' => $products,
             'cart' => $availableCart,
             'removedUnavailableProducts' => $availableCart !== $cart,
@@ -46,7 +46,7 @@ class XeroxOrderController extends Controller
 
     public function add(Request $request): RedirectResponse
     {
-        Gate::authorize('manage-xerox-orders');
+        Gate::authorize('place-xerox-orders');
 
         $validated = $request->validate([
             'product_id' => ['required', 'integer'],
@@ -68,7 +68,7 @@ class XeroxOrderController extends Controller
 
     public function updateCart(Request $request): RedirectResponse
     {
-        Gate::authorize('manage-xerox-orders');
+        Gate::authorize('place-xerox-orders');
 
         if ($request->has('remove')) {
             $validated = $request->validate(['remove' => ['required', 'integer']]);
@@ -86,7 +86,7 @@ class XeroxOrderController extends Controller
 
     public function store(Request $request, XeroxOrderMail $mailer): RedirectResponse
     {
-        Gate::authorize('manage-xerox-orders');
+        Gate::authorize('place-xerox-orders');
 
         $validated = $request->validate([
             'order_token' => ['required', 'string', Rule::in([(string) $request->session()->get('xerox_order_token')])],

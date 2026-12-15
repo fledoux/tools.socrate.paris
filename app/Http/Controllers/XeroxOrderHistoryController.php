@@ -10,7 +10,7 @@ class XeroxOrderHistoryController extends Controller
 {
     public function index(): View
     {
-        return view('xerox-order-history', [
+        return view('xerox.history', [
             'orders' => XeroxOrder::with('requester:id,name')->latest('id')->paginate(20),
         ]);
     }

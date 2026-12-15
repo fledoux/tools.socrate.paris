@@ -5,8 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Historique des commandes Xerox · {{ config('app.name') }}</title>
     @include('partials.color-mode')
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
-          integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+    @include('partials.bootstrap')
     @include('partials.font-awesome')
 </head>
 <body class="bg-body-tertiary">
@@ -15,7 +14,7 @@
     <main class="container py-5">
         <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap mb-4">
             <h1 class="h2 mb-0">Historique des commandes Xerox</h1>
-            @can('manage-xerox-orders')
+            @can('place-xerox-orders')
                 <a class="btn btn-outline-primary" href="{{ route('xerox-order') }}">Retour aux consommables</a>
             @else
                 <a class="btn btn-outline-primary" href="{{ route('dashboard') }}">Retour au tableau de bord</a>

@@ -19,7 +19,7 @@
                 cyan: ['Cyan', '#00a9dc'],
                 magenta: ['Magenta', '#df147a'],
                 yellow: ['Jaune', '#f4c714'],
-                black: ['Noir', '#20242b'],
+                black: ['Noir', 'var(--bs-emphasis-color)'],
             };
             const cmykOrder = Object.keys(inks);
             const describe = ({ name, index, percent, wasteStatus }) => {

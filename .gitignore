@@ -23,5 +23,9 @@ Homestead.yaml
 Thumbs.db
 
 /node_modules
-/public/build
+# Plesk sert les ressources compilées directement depuis le dépôt.
+/public/build/*
+!/public/build/*.css
+!/public/build/*.js
+!/public/build/*.LEGAL.txt
 !/package-lock.json

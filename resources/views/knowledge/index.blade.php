@@ -36,6 +36,8 @@
         .prose p { line-height:1.5 }
         .prose p:has(+ p) { margin-bottom:.375rem }
         .prose p:empty:not(:last-child) { min-height:1lh }
+        .prose li { line-height:1.5 }
+        .prose li > p:last-child { margin-bottom:0 }
         .prose :is(h1,h2,h3,h4,h5,h6) {
             margin:1.2em 0 .5em; line-height:1.3; font-weight:650; color:var(--bs-emphasis-color)
         }

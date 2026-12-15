@@ -37,9 +37,9 @@
             <div class="col-md-6 col-lg-4">
                 <section class="card">
                     <div class="card-body p-4">
-                        <h2 class="h5"><i class="far fa-grid-2 me-2" aria-hidden="true"></i> Mes Outils</h2>
+                        <h2 class="h5"><i class="far fa-grid-2 me-2" aria-hidden="true"></i> Mes outils</h2>
                         <p class="text-body-secondary">Retrouvez les outils du groupe, de votre agence et vos favoris.</p>
-                        <a class="btn btn-primary" href="{{ route('applications.index') }}">Mes Outils</a>
+                        <a class="btn btn-primary" href="{{ route('applications.index') }}">Mes outils</a>
                     </div>
                 </section>
             </div>

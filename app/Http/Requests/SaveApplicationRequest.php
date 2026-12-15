@@ -45,7 +45,7 @@ class SaveApplicationRequest extends FormRequest
                 'forced_favorite' => 'sometimes|boolean',
                 'active' => 'sometimes|boolean', 'position' => 'required|integer|min:0|max:1000000',
                 'agencies' => 'required_if:visibility,agency|array', 'agencies.*' => 'integer|distinct|exists:agencies,id',
-                'groups' => 'sometimes|array', 'groups.*' => 'integer|distinct|exists:groups,id',
+                'groups' => 'sometimes|array', 'groups.*' => 'integer|distinct|exists:groups,id,knowledge_only,0',
             ];
         }
 

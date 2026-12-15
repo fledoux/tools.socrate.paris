@@ -2,6 +2,7 @@
     $isShared = $draft || ($article?->shared ?? ($canPublish && old('shared', $parent?->shared ?? request()->boolean('shared'))));
     $selectedParent = old('parent_id', $draft ? $draft->parent_id : ($article ? $article->parent_id : $parent?->id));
     $conflict = $draft && $article && ($draft->article_version !== $article->version || $article->archived);
+    $restricted = old('audience', $selectedGroups ? 'groups' : 'all') === 'groups';
 @endphp
 <form method="post" id="article-form" data-article="{{ $article?->id }}" action="{{ $article ? route('knowledge.update', $article) : route('knowledge.store') }}">
     @csrf
@@ -41,6 +42,30 @@
                 </select>
             </label>
         </div>
+        @if ($canPublish)
+            <fieldset id="readers" class="mb-3" @unless ($isShared) hidden disabled @endunless>
+                <legend class="fs-6 fw-semibold">Qui peut lire cet article ?</legend>
+                <label class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="audience" value="all" @checked(!$restricted)> Tous
+                </label>
+                @if ($readerGroups->isNotEmpty())
+                    <label class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="audience" value="groups" @checked($restricted)> Certains groupes
+                    </label>
+                    <fieldset id="reader-groups" class="mt-2" @unless ($restricted) disabled hidden @endunless>
+                        <legend class="visually-hidden">Groupes autorisés</legend>
+                        @foreach ($readerGroups as $group)
+                            <label class="form-check form-check-inline">
+                                <input class="form-check-input" type="checkbox" name="groups[]" value="{{ $group->id }}"
+                                       @checked(in_array($group->id, (array) old('groups', $selectedGroups)))>
+                                {{ $group->name }}
+                            </label>
+                        @endforeach
+                    </fieldset>
+                @endif
+                <a class="d-inline-block mt-1" target="_blank" rel="noopener" href="{{ route('groups.index') }}">Gérer les groupes ↗</a>
+            </fieldset>
+        @endif
         <p class="form-text" id="audience"></p>
         @if ($applications->isNotEmpty())
             <details class="my-3">
@@ -88,6 +113,26 @@
     }
     optionsToggle.addEventListener('click', () => showOptions(options.hidden));
     options.addEventListener('invalid', () => showOptions(true), true);
+    function updateAudience() {
+        const shared = space.value === '1';
+        const readers = document.getElementById('readers');
+        const groups = document.getElementById('reader-groups');
+        const restricted = shared && readers?.querySelector('[value="groups"]')?.checked;
+        if (readers) readers.hidden = readers.disabled = !shared;
+        if (groups) {
+            groups.hidden = groups.disabled = !restricted;
+            const missing = restricted && !groups.querySelector('input:checked');
+            groups.querySelector('input').setCustomValidity(missing ? 'Sélectionnez au moins un groupe.' : '');
+        }
+        const parent = document.getElementById('parent').value;
+        const description = restricted
+            ? 'Les administrateurs et les membres d’au moins un groupe coché pourront lire cet article.'
+            : 'Tous les collaborateurs pourront lire cet article.';
+        document.getElementById('audience').textContent = shared
+            ? description + (parent ? ' L’accès au parent reste obligatoire.' : '') + ' Les sous-articles héritent de ces restrictions.'
+            : 'Vous seul pourrez lire cet article.';
+        document.getElementById('save').textContent = !shared ? 'Enregistrer' : restricted ? 'Publier pour les groupes choisis' : 'Publier';
+    }
     function updateSpace() {
         const shared = space.value === '1';
         document.querySelectorAll('#parent [data-space]').forEach(option => {
@@ -98,15 +143,13 @@
             label.hidden = label.querySelector('input').disabled = shared;
         });
         document.getElementById('space-label').textContent = shared ? 'Espace de travail' : 'Privée';
-        document.getElementById('save').textContent = shared ? 'Publier pour le groupe' : 'Enregistrer';
         document.getElementById('save-draft').hidden = !shared;
         document.getElementById('draft-info').hidden = !shared;
         space.options[0].disabled = Boolean(document.getElementById('article-form').elements.draft_id.value);
-        document.getElementById('audience').textContent = shared
-            ? 'Tous les collaborateurs pourront lire cet article dès sa publication.'
-            : 'Vous seul pourrez lire cet article.';
+        updateAudience();
     }
     space.addEventListener('change', updateSpace);
+    options.addEventListener('change', updateAudience);
     updateSpace();
 </script>
 @endpush

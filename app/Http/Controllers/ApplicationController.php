@@ -49,7 +49,7 @@ class ApplicationController extends Controller
             'supportsForcedFavorites' => $shared && Application::supportsForcedFavorites(),
             'categories' => DB::table('application_categories')->orderBy('name')->pluck('name', 'id'),
             'agencies' => $shared ? DB::table('agencies')->orderBy('name')->pluck('name', 'id') : [],
-            'groups' => $shared ? Group::query()->orderBy('name')->pluck('name', 'id') : [],
+            'groups' => $shared ? Group::query()->where('knowledge_only', false)->orderBy('name')->pluck('name', 'id') : [],
             'selectedAgencies' => $shared ? DB::table('agency_application')->where('application_id', $application?->id)->pluck('agency_id')->all() : [],
             'selectedGroups' => $shared ? DB::table('application_group')->where('application_id', $application?->id)->pluck('group_id')->all() : [],
         ]);

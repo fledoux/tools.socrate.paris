@@ -1,7 +1,15 @@
 <ul class="list-unstyled mb-0 {{ $level ? 'ms-3 border-start ps-1' : '' }}">
     @foreach ($nodes as $node)
-        @php($children = $byParent->get($node->id, collect()))
-        <li data-node="{{ $node->id }}" data-space="{{ (int) $node->shared }}">
+        @php
+            $children = $byParent->get($node->id, collect());
+            $statusLabel = null;
+            if ($editing && $article?->id === $node->id) {
+                $statusLabel = $node->shared ? 'Édition en cours · La version publiée reste visible' : 'Édition en cours';
+            } elseif ($draftsByArticle->has($node->id)) {
+                $statusLabel = 'Article publié · Vous avez un brouillon';
+            }
+        @endphp
+        <li data-node="{{ $node->id }}" data-space="{{ (int) $node->shared }}" @if ($node->groups_exists) data-restricted @endif>
             <div class="tree-row d-flex align-items-center gap-1">
                 @if (!$node->shared || $canPublish)
                     <button type="button" class="btn btn-sm px-1 border-0 tree-grip" data-move="{{ route('knowledge.reorder', $node) }}"
@@ -21,9 +29,19 @@
                 <a href="{{ route('knowledge.show', $node) }}" title="{{ $node->title }}" draggable="false"
                    @if (!$draft && $article?->id === $node->id) aria-current="page" @endif
                    class="tree-link text-truncate flex-grow-1 px-2 py-1 rounded text-decoration-none">{{ $node->title }}</a>
+                @if ($statusLabel)
+                    <i class="far fa-pen-to-square small text-warning-emphasis" role="img" title="{{ $statusLabel }}" aria-label="{{ $statusLabel }}"></i>
+                @elseif ($node->shared)
+                    <i class="far fa-circle-check small text-success-emphasis" role="img" title="Article publié" aria-label="Article publié"></i>
+                @endif
+                @if ($node->groups_exists)
+                    <i class="far fa-lock small text-body-secondary" title="Lecture réservée à certains groupes" aria-label="Lecture restreinte"></i>
+                @endif
                 @if (!$node->shared || $canPublish)
-                    <a class="tree-add btn btn-sm text-body-secondary py-0 fs-5" href="{{ route('knowledge.create', ['parent'=>$node->id]) }}"
-                       title="Ajouter un sous-article" aria-label="Ajouter un sous-article à {{ $node->title }}">+</a>
+                    <a class="tree-add btn btn-sm text-body-secondary px-1 fs-6" href="{{ route('knowledge.create', ['parent'=>$node->id]) }}"
+                       title="Ajouter un sous-article" aria-label="Ajouter un sous-article à {{ $node->title }}">
+                        <i class="far fa-plus" aria-hidden="true"></i>
+                    </a>
                 @endif
             </div>
             @if ($children->isNotEmpty())

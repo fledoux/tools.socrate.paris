@@ -58,6 +58,10 @@ async function refreshTree(id, keyboard) {
 
 async function move(node, target, placement, keyboard = false) {
     if (moving || !target || node.contains(target)) return;
+    const restrictedParent = node.parentElement.closest('[data-restricted]');
+    const destination = placement === 'inside' ? target : target.parentElement;
+    if (restrictedParent && !restrictedParent.contains(destination)
+        && !confirm('En quittant ce dossier, l’article et ses sous-articles perdront les restrictions héritées de ce dossier. Confirmer le déplacement ?')) return;
     moving = true;
     message('Déplacement…');
     try {

@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Mes applications · {{ config('app.name') }}</title>
+    <title>@yield('title', 'Mes applications') · {{ config('app.name') }}</title>
     @include('partials.color-mode')
     @include('partials.bootstrap')
     @include('partials.font-awesome')

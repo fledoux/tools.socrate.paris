@@ -38,8 +38,21 @@ class ArticleDrafts
         return $draft;
     }
 
-    /** @param list<int|string> $applications */
-    public static function save(User $user, Article $entry, array $applications, ?object $draft): object
+    /** @return list<int> */
+    public static function groupIds(?Article $article, ?object $draft): array
+    {
+        if ($draft) {
+            return DB::table('article_draft_group')->where('article_draft_id', $draft->id)->pluck('group_id')->all();
+        }
+
+        return $article?->exists ? $article->groups()->pluck('groups.id')->all() : [];
+    }
+
+    /**
+     * @param  list<int|string>  $applications
+     * @param  list<int|string>  $groups
+     */
+    public static function save(User $user, Article $entry, array $applications, array $groups, ?object $draft): object
     {
         $data = [
             'title' => $entry->title,
@@ -60,6 +73,13 @@ class ArticleDrafts
                 'article_version' => $entry->version,
                 'created_at' => now(),
             ]);
+        }
+
+        DB::table('article_draft_group')->where('article_draft_id', $id)->delete();
+        if ($groups) {
+            DB::table('article_draft_group')->insert(array_map(
+                fn (int|string $group): array => ['article_draft_id' => $id, 'group_id' => $group], $groups
+            ));
         }
 
         return (object) ['id' => $id, 'article_id' => $entry->id, 'version' => $data['version']];

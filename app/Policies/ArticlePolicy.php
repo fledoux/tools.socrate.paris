@@ -16,7 +16,7 @@ class ArticlePolicy
 
     public function view(User $user, Article $article): Response
     {
-        return ! $article->archived && ($article->shared || $article->user_id === $user->id)
+        return Article::visibleTo($user)->whereKey($article->id)->exists()
             ? Response::allow() : Response::denyAsNotFound();
     }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SaveArticleRequest;
 use App\Models\Application;
 use App\Models\Article;
+use App\Models\Group;
 use App\Services\ArticleContent;
 use App\Services\ArticleDrafts;
 use App\Services\ArticleImages;
@@ -35,8 +36,9 @@ class ArticleController extends Controller
         } elseif ($editing && $article?->shared) {
             $draft = ArticleDrafts::ownedBy($user)->where('article_id', $article->id)->first();
         }
-        $nodes = Article::visibleTo($user)->orderBy('position')->orderBy('title')->orderBy('id')
-            ->get(['id', 'title', 'parent_id', 'shared', 'updated_at'])->keyBy('id');
+        $visible = Article::visibleTo($user);
+        $nodes = (clone $visible)->select(['id', 'title', 'parent_id', 'shared', 'updated_at'])->withExists('groups')
+            ->orderBy('position')->orderBy('title')->orderBy('id')->get()->keyBy('id');
         $path = collect();
         $parent = $nodes->get($draft ? $draft->parent_id : $request->integer('parent'));
         $current = $article ?? $parent;
@@ -46,7 +48,7 @@ class ArticleController extends Controller
         }
         $results = $nodes;
         if ($search !== '') {
-            $matches = Article::visibleTo($user)->where(function (Builder $query) use ($search): void {
+            $matches = $visible->where(function (Builder $query) use ($search): void {
                 $query->where('title', 'like', '%'.$search.'%')->orWhere('body', 'like', '%'.$search.'%');
             })->pluck('id');
             $results = $nodes->only($matches->all());
@@ -79,6 +81,8 @@ class ArticleController extends Controller
         return view('knowledge.index', compact('article', 'editing', 'parent', 'path', 'canPublish', 'nodes', 'search', 'results', 'archives', 'linked', 'applications') + [
             'drafts' => $drafts,
             'draft' => $draft,
+            'readerGroups' => $editing && $canPublish ? Group::knowledge()->orderBy('name')->get(['id', 'name']) : collect(),
+            'selectedGroups' => $editing && $canPublish ? ArticleDrafts::groupIds($article, $draft) : [],
             'byParent' => $nodes->groupBy('parent_id'),
         ]);
     }
@@ -218,8 +222,13 @@ class ArticleController extends Controller
                 throw ValidationException::withMessages(['applications' => 'Vérifiez les applications sélectionnées pour cet espace.']);
             }
             ArticleImages::checkAccess($entry, $request->user());
+            $groupIds = $request->validated('audience') === 'all' ? [] :
+                ($request->validated('groups') ?? ArticleDrafts::groupIds($entry, $draft));
+            if ($groupIds && Group::knowledge()->whereKey($groupIds)->lockForUpdate()->get(['id'])->count() !== count($groupIds)) {
+                throw ValidationException::withMessages(['groups' => 'Un groupe sélectionné est introuvable. Actualisez la liste.']);
+            }
             if ($savingDraft) {
-                return ArticleDrafts::save($request->user(), $entry, $ids, $draft);
+                return ArticleDrafts::save($request->user(), $entry, $ids, $groupIds, $draft);
             }
             if ($article) {
                 $entry->version++;
@@ -229,6 +238,9 @@ class ArticleController extends Controller
                     ->where('parent_id', $entry->parent_id)->max('position') + 1;
             }
             $entry->save();
+            if ($entry->shared) {
+                $entry->groups()->sync($groupIds);
+            }
             ArticleImages::attach($entry, $request->user());
             $existing = $entry->applications()->pluck('applications.id');
             $entry->applications()->sync($existing->diff($available)->concat($ids)->all());

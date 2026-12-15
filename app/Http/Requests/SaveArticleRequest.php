@@ -19,6 +19,8 @@ class SaveArticleRequest extends FormRequest
 
     public function rules(): array
     {
+        $shared = $this->route('article')?->shared ?? $this->boolean('shared');
+
         return [
             'title' => 'required|string|max:180',
             'body' => 'nullable|string|max:100000',
@@ -31,6 +33,17 @@ class SaveArticleRequest extends FormRequest
             'version' => $this->route('article') ? 'required|integer|min:1' : 'prohibited',
             'applications' => 'sometimes|array|max:100',
             'applications.*' => 'integer|distinct|min:1',
+            'audience' => $shared ? 'sometimes|in:all,groups' : 'prohibited',
+            'groups' => $shared ? 'required_if:audience,groups|prohibited_if:audience,all|array|min:1' : 'prohibited',
+            'groups.*' => 'integer|distinct|exists:groups,id,knowledge_only,1',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'groups.required_if' => 'Sélectionnez au moins un groupe ou choisissez Tous.',
+            'groups.*.exists' => 'Ce groupe de lecture est introuvable. Actualisez la liste.',
         ];
     }
 }

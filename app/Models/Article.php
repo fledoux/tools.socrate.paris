@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class Article extends Model
@@ -27,9 +28,46 @@ class Article extends Model
 
     public static function visibleTo(User $user): Builder
     {
-        return self::query()->where('archived', false)->where(function (Builder $query) use ($user): void {
-            $query->where('shared', true)->orWhere('user_id', $user->id);
+        $admin = $user->can('publish', self::class);
+
+        return self::query()->where('archived', false)->where(function (Builder $query) use ($user, $admin): void {
+            $query->where(['shared' => false, 'user_id' => $user->id]);
+            if ($admin) {
+                $query->orWhere('shared', true);
+            } else {
+                $query->orWhereIntegerInRaw('articles.id', self::readableBranchIds($user));
+            }
         });
+    }
+
+    /** @return list<int> */
+    private static function readableBranchIds(User $user): array
+    {
+        $memberships = DB::table('group_user')->where('user_id', $user->id)->select('group_id');
+        $parents = self::query()->where('shared', true)->where('archived', false)
+            ->where(function (Builder $query) use ($memberships): void {
+                $query->whereNotIn('id', DB::table('article_group')->select('article_id'))
+                    ->orWhereIn('id', DB::table('article_group')->whereIn('group_id', $memberships)->select('article_id'));
+            })->pluck('parent_id', 'id');
+
+        $children = [];
+        foreach ($parents as $id => $parentId) {
+            $children[$parentId ?? 0][] = $id;
+        }
+
+        $visible = $children[0] ?? [];
+        for ($i = 0; $i < count($visible); $i++) {
+            foreach ($children[$visible[$i]] ?? [] as $child) {
+                $visible[] = $child;
+            }
+        }
+
+        return $visible;
+    }
+
+    public function groups(): BelongsToMany
+    {
+        return $this->belongsToMany(Group::class);
     }
 
     public function applications(): BelongsToMany

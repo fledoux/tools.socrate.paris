@@ -7,6 +7,7 @@ use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\ArticleImageController;
 use App\Http\Controllers\GmailSignatureController;
 use App\Http\Controllers\GoogleLoginController;
+use App\Http\Controllers\GroupController;
 use App\Http\Controllers\SupportRequestController;
 use App\Http\Controllers\XeroxCatalogController;
 use App\Http\Controllers\XeroxOrderController;
@@ -67,6 +68,16 @@ Route::middleware('auth')->group(function (): void {
         Route::put('/{product}', [XeroxCatalogController::class, 'update'])->name('update');
         Route::delete('/{product}', [XeroxCatalogController::class, 'destroy'])->name('destroy');
     });
+});
+
+Route::middleware(['auth', 'can:manage-groups'])->prefix('administration/groupes')->name('groups.')->controller(GroupController::class)->group(function (): void {
+    Route::get('/', 'index')->name('index');
+    Route::get('/nouveau', 'index')->name('create');
+    Route::post('/', 'save')->name('store');
+    Route::put('/membres/{user}', 'memberships')->name('memberships');
+    Route::get('/{group}', 'index')->whereNumber('group')->name('edit');
+    Route::put('/{group}', 'save')->name('update');
+    Route::delete('/{group}', 'destroy')->name('destroy');
 });
 
 Route::middleware('auth')->prefix('mes-applications')->name('applications.')->group(function (): void {

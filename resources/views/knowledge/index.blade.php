@@ -20,6 +20,8 @@
         @media (hover:none) { .tree-add, .tree-grip { opacity:1 } }
         .tree-grip { cursor:grab; touch-action:none; color:var(--bs-secondary-color) }
         .tree-row { position:relative; border-radius:.4rem }
+        #article-tree .btn, .tree-row > span { display:inline-flex; align-items:center; justify-content:center; line-height:1 }
+        #article-tree .btn { min-height:2rem }
         .tree-row .tree-link { min-width:0 }
         .tree-row[data-drop="inside"], [data-drop="root"] { background:var(--bs-primary-bg-subtle); outline:1px solid var(--bs-primary) }
         .tree-row[data-drop="before"] { box-shadow:0 -3px var(--bs-primary) }
@@ -28,7 +30,7 @@
         .tree-dragging, .tree-dragging * { cursor:grabbing !important; user-select:none }
         #tree-status:not(:empty) { position:sticky; top:0; z-index:2; padding:.45rem; background:var(--bs-body-bg); border-radius:.4rem }
         .branch[aria-expanded=true] i { transform:rotate(90deg) }
-        .paper { max-width:52rem; margin:clamp(2rem,5vw,5rem) auto; overflow-wrap:anywhere }
+        .paper { max-width:66rem; margin:8px auto; overflow-wrap:anywhere }
         .prose { line-height:1.7; overflow-x:auto }
         .prose :is(h1,h2,h3,h4) { font-weight:650; margin:1.4em 0 .6em }
         .prose h1 { font-size:1.7rem }
@@ -59,6 +61,9 @@
     @foreach (['index'=>'Accueil','list'=>'Articles','settings'=>'Configuration'] as $section=>$label)
         <a class="py-2 text-decoration-none {{ request()->routeIs('knowledge.'.$section) ? 'fw-semibold text-primary' : 'link-body-emphasis' }}" href="{{ route('knowledge.'.$section) }}">{{ $label }}</a>
     @endforeach
+    @if ($canPublish)
+        <a class="py-2 text-decoration-none link-body-emphasis" href="{{ route('groups.index') }}">Groupes</a>
+    @endif
 </nav>
 <div class="workspace">
     <aside class="library p-3 border-end border-bottom">
@@ -84,11 +89,14 @@
             </section>
         @endif
         <div id="article-tree">
+        @php($draftsByArticle = $drafts->keyBy('article_id'))
         @foreach ([1=>'Espace de travail',0=>'Privée'] as $shared=>$heading)
             <div class="d-flex align-items-center mt-3 mb-1 rounded" data-root="{{ $shared }}">
                 <h2 class="small text-body-secondary mb-0 me-auto">{{ $heading }}</h2>
                 @if (!$shared || $canPublish)
-                    <a class="btn btn-sm py-0 text-body-secondary fs-5" href="{{ route('knowledge.create', ['shared'=>$shared]) }}" aria-label="Ajouter un article · {{ $heading }}">+</a>
+                    <a class="btn btn-sm px-1 text-body-secondary fs-6" href="{{ route('knowledge.create', ['shared'=>$shared]) }}" aria-label="Ajouter un article · {{ $heading }}">
+                        <i class="far fa-plus" aria-hidden="true"></i>
+                    </a>
                 @endif
             </div>
             @php($roots = $nodes->whereNull('parent_id')->where('shared', $shared))

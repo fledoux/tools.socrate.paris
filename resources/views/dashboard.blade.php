@@ -37,9 +37,9 @@
             <div class="col-md-6 col-lg-4">
                 <section class="card">
                     <div class="card-body p-4">
-                        <h2 class="h5"><i class="far fa-grid-2 me-2" aria-hidden="true"></i> Mes applications</h2>
+                        <h2 class="h5"><i class="far fa-grid-2 me-2" aria-hidden="true"></i> Mes URLs</h2>
                         <p class="text-body-secondary">Retrouvez les outils du groupe, de votre agence et vos favoris.</p>
-                        <a class="btn btn-primary" href="{{ route('applications.index') }}">Mes applications</a>
+                        <a class="btn btn-primary" href="{{ route('applications.index') }}">Mes URLs</a>
                     </div>
                 </section>
             </div>
@@ -74,7 +74,7 @@
                     <section class="card">
                         <div class="card-body p-4">
                             <h2 class="h5"><i class="far fa-book-open me-2" aria-hidden="true"></i> Connaissances</h2>
-                            <p class="text-body-secondary">Consultez les procédures du groupe et organisez vos notes privées.</p>
+                            <p class="text-body-secondary">Retrouvez les ressources documentaires du groupe et organisez vos notes personnelles.</p>
                             <a class="btn btn-primary" href="{{ route('knowledge.index') }}">Base de connaissances</a>
                         </div>
                     </section>

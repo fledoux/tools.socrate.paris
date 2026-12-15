@@ -219,7 +219,8 @@ class ApplicationControllerTest extends TestCase
         $this->put(route('applications.update', $gmail), $fields + ['forced_favorite' => 1])->assertSessionHasNoErrors();
         $this->get(route('applications.admin.index'))->assertSeeText('Favori imposé');
         $this->assertDatabaseHas('application_audits', ['target_id' => $gmail->id, 'action' => 'pin']);
-        $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertSee('https://mail.google.com');
+        $this->actingAs(User::factory()->create())->get(route('dashboard'))
+            ->assertSeeInOrder(['https://mail.google.com', 'fa-link', 'fa-lock', 'Gmail', 'fa-arrow-up-right-from-square'], false);
         $this->actingAs($user)->get(route('applications.index'))->assertDontSee(route('applications.favorite', $gmail), false)
             ->assertViewHas('favorites', fn ($ids): bool => $ids->values()->all() === [$gmail->id, $drive->id, $vault->id]);
         $this->get(route('dashboard'))->assertSeeInOrder(['https://mail.google.com', 'https://drive.google.com', 'https://vault52.socrate.paris'], false);

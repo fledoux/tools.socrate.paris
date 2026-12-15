@@ -93,18 +93,20 @@
                             </div>
                             <div class="list-group list-group-flush">
                                 @foreach ($favoriteApplications as $favorite)
-                                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-3 px-1 py-1"
+                                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-2 px-1 py-1"
                                        href="{{ $favorite->url }}" target="_blank" rel="noopener noreferrer">
                                         @if ($icon = $favorite->icon())
                                             <img width="26" height="26" class="flex-shrink-0 object-fit-contain"
-                                                 src="{{ $icon }}" alt="" referrerpolicy="no-referrer" onerror="this.hidden=true">
+                                                 src="{{ $icon }}" alt="" referrerpolicy="no-referrer" onerror="this.classList.add('invisible')">
                                         @else
-                                            <i class="far fa-link text-body-secondary text-center" style="width: 26px" aria-hidden="true"></i>
+                                            <i class="far fa-link flex-shrink-0 text-body-secondary text-center" style="width: 26px" aria-hidden="true"></i>
                                         @endif
+                                        <span class="d-flex justify-content-center flex-shrink-0 text-body-secondary" style="width: 1.25em">
+                                            @if ($favorite->forced_favorite)
+                                                <i class="far fa-lock" title="Épinglé par l’administration" aria-label="Épinglé par l’administration"></i>
+                                            @endif
+                                        </span>
                                         <span class="fw-medium text-break">{{ $favorite->name }}</span>
-                                        @if ($favorite->forced_favorite)
-                                            <i class="far fa-lock text-body-secondary" title="Épinglé par l’administration" aria-label="Épinglé par l’administration"></i>
-                                        @endif
                                         <i class="far fa-arrow-up-right-from-square ms-auto small text-body-secondary" aria-hidden="true"></i>
                                         <span class="visually-hidden">Ouvrir dans un nouvel onglet</span>
                                     </a>

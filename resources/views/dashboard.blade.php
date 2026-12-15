@@ -63,7 +63,10 @@
                 <div class="col-md-6 col-lg-4">
                     <section class="card">
                         <div class="card-body p-4">
-                            <h2 class="h5 mb-3"><i class="far fa-print me-2" aria-hidden="true"></i> Imprimante Xerox</h2>
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                                <h2 class="h5 mb-0"><i class="far fa-print me-2" aria-hidden="true"></i> Imprimante Xerox</h2>
+                                <span id="xerox-status" role="status"></span>
+                            </div>
                             @include('xerox.levels')
                         </div>
                     </section>

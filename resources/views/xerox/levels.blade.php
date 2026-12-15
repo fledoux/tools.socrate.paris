@@ -2,7 +2,7 @@
     <div class="row g-4" id="xerox-levels" role="status"><div>Lecture des niveaux Xerox…</div></div>
     <template id="xerox-level">
         <div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
                 <span class="text-break me-auto"></span>
                 <strong class="small text-end"></strong>
             </div>
@@ -15,6 +15,19 @@
         (() => {
             const panel = document.getElementById('xerox-levels');
             const template = document.getElementById('xerox-level');
+            const status = document.getElementById('xerox-status');
+            const badgeClass = tone => 'badge rounded-pill border border-' + tone + ' text-' + tone + '-emphasis';
+            const setStatus = (tone, label) => {
+                if (!status) return;
+                status.className = badgeClass(tone);
+                status.textContent = label;
+            };
+            const levelTone = ({ percent, wasteStatus }) => {
+                if (wasteStatus === 'Plein' || percent === 0) return 'danger';
+                if (wasteStatus === 'Presque plein' || (percent !== null && percent <= 10)) return 'warning';
+                if (percent === null && wasteStatus !== 'Capacité disponible') return 'secondary';
+                return 'success';
+            };
             const inks = {
                 cyan: ['Cyan', '#00a9dc'],
                 magenta: ['Magenta', '#df147a'],
@@ -40,6 +53,7 @@
             const render = levels => {
                 panel.replaceChildren();
                 const supplies = levels.map(describe);
+                const tones = new Set();
                 for (const group of ['Toners', 'Tambours', 'Autres consommables']) {
                     const items = supplies.filter(item => item.group === group);
                     if (!items.length) continue;
@@ -54,7 +68,10 @@
                     heading.textContent = group;
                     section.append(heading);
 
-                    for (const { label, index, percent, color, wasteStatus } of items) {
+                    for (const item of items) {
+                        const { label, index, percent, color, wasteStatus } = item;
+                        const tone = levelTone(item);
+                        tones.add(tone);
                         const row = template.content.firstElementChild.cloneNode(true);
                         if (section.childElementCount > 1) row.className = 'mt-3';
                         const name = row.querySelector('span.text-break');
@@ -65,8 +82,6 @@
                             row.querySelector('.progress').remove();
                             value.textContent = wasteStatus === 'Capacité disponible' && percent !== null
                                 ? percent + ' % de capacité libre' : wasteStatus;
-                            if (wasteStatus === 'Plein') value.className = 'badge rounded-pill text-bg-danger';
-                            if (wasteStatus === 'Presque plein') value.className = 'badge rounded-pill text-bg-warning';
                         } else if (percent === null) {
                             value.textContent = 'Niveau inconnu';
                             value.classList.add('text-body-secondary');
@@ -76,18 +91,21 @@
                             bar.style.backgroundColor = color;
                             bar.style.width = percent + '%';
                             value.textContent = percent + ' %';
-                            if (10 >= percent) {
-                                value.textContent = (percent === 0 ? 'Vide' : 'Faible') + ' · ' + value.textContent;
-                                value.className = 'badge rounded-pill text-bg-danger';
-                            }
+                            if (tone === 'danger') value.textContent = 'Vide · ' + value.textContent;
+                            if (tone === 'warning') value.textContent = 'Faible · ' + value.textContent;
                         }
+                        if (tone === 'warning' || tone === 'danger') value.className = badgeClass(tone);
                         section.append(row);
                     }
                     panel.append(section);
                 }
+                const labels = { danger: 'Critique', warning: 'Vigilance', secondary: 'Incomplet', success: 'Normal' };
+                const priority = Object.keys(labels).find(tone => tones.has(tone));
+                setStatus(priority, labels[priority]);
             };
 
             const showError = message => {
+                setStatus('secondary', 'Indisponible');
                 const notice = document.createElement('div');
                 notice.className = 'd-flex flex-wrap align-items-center gap-2';
                 const retry = document.createElement('button');
@@ -100,6 +118,7 @@
             };
 
             async function load() {
+                setStatus('secondary', 'Lecture…');
                 const loading = document.createElement('div');
                 loading.textContent = 'Lecture des niveaux Xerox…';
                 panel.replaceChildren(loading);

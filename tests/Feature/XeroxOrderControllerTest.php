@@ -162,7 +162,9 @@ class XeroxOrderControllerTest extends TestCase
     {
         config(['xerox.orders_enabled' => false, 'xerox.snmp_host' => 'printer.test', 'xerox.snmp_community' => 'test']);
         $this->actingAs($this->createAdministrator());
-        $this->get(route('dashboard'))->assertOk()->assertSeeText('Consommables Xerox')->assertDontSeeText('Commander');
+        $this->get(route('dashboard'))->assertOk()
+            ->assertSeeInOrder(['Imprimante Xerox', 'id="xerox-status"', 'id="xerox-levels"'], false)
+            ->assertDontSeeText('Commander');
         $this->get(route('xerox-order.history'))->assertOk()->assertDontSeeText('Retour aux consommables');
         $this->get(route('xerox-catalog.index'))->assertOk()->assertDontSeeText('Voir le formulaire de commande');
         $this->get(route('knowledge.create'))->assertOk()->assertDontSeeText('Commander des consommables Xerox');

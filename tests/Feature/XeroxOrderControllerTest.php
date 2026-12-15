@@ -2,14 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\Group;
 use App\Models\User;
 use App\Models\XeroxOrder;
 use App\Models\XeroxProduct;
+use App\Services\XeroxSupplies;
 use Aws\Command;
 use Aws\Exception\AwsException;
 use Aws\MockHandler;
 use Aws\Result;
 use Aws\Ses\SesClient;
+use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -43,11 +46,163 @@ class XeroxOrderControllerTest extends TestCase
         ]));
     }
 
+    public function test_each_request_reads_both_black_cartridges_separately(): void
+    {
+        $this->get(route('xerox-order.levels'))->assertRedirect(route('login'));
+        $this->app->instance(XeroxSupplies::class, new class extends XeroxSupplies
+        {
+            private int $remaining = 52;
+
+            protected function readTable(): array
+            {
+                $this->remaining -= 2;
+
+                return [
+                    '6.1.1' => 'Noir', '6.1.2' => 'Noir', '6.1.3' => 'Cyan',
+                    '8.1.1' => 200, '8.1.2' => 100, '8.1.3' => 100,
+                    '9.1.2' => 80, '9.1.1' => $this->remaining, '9.1.3' => -2,
+                    '6.1.4' => 'Jaune', '8.1.4' => '100', '9.1.4' => '0',
+                    '6.1.5' => 'Magenta', '8.1.5' => 100, '9.1.5' => 'N/A',
+                    '6.1.6' => 'Tambour', '8.1.6' => '100?', '9.1.6' => 50,
+                ];
+            }
+        });
+
+        $this->actingAs(User::factory()->create());
+        $this->getJson(route('xerox-order.levels'))->assertOk()->assertExactJson([
+            ['name' => 'Noir', 'index' => '1.1', 'percent' => 25],
+            ['name' => 'Noir', 'index' => '1.2', 'percent' => 80],
+            ['name' => 'Cyan', 'index' => '1.3', 'percent' => null],
+            ['name' => 'Jaune', 'index' => '1.4', 'percent' => 0],
+            ['name' => 'Magenta', 'index' => '1.5', 'percent' => null],
+            ['name' => 'Tambour', 'index' => '1.6', 'percent' => null],
+        ]);
+        $this->getJson(route('xerox-order.levels'))->assertJsonPath('0.percent', 24);
+    }
+
+    public function test_a_temporary_snmp_failure_is_retried_before_returning_levels(): void
+    {
+        $this->app->instance(XeroxSupplies::class, new class extends XeroxSupplies
+        {
+            private int $attempts = 0;
+
+            protected function walk(string $oid): array
+            {
+                if (++$this->attempts === 1) {
+                    throw new \ErrorException('Connection failed');
+                }
+
+                return ['6.1.1' => 'Cyan', '8.1.1' => 100, '9.1.1' => 30];
+            }
+        });
+
+        $this->actingAs(User::factory()->create());
+        $this->getJson(route('xerox-order.levels'))->assertOk()->assertJsonPath('0.percent', 30);
+    }
+
+    public function test_supply_levels_remain_available_when_the_alert_connection_fails(): void
+    {
+        $this->app->instance(XeroxSupplies::class, new class extends XeroxSupplies
+        {
+            public bool $attemptedAlerts = false;
+
+            protected function walk(string $oid): array
+            {
+                if ($oid === '.1.3.6.1.2.1.43.18.1.1') {
+                    $this->attemptedAlerts = true;
+
+                    throw new \ErrorException('SNMP::walk(): Could not open snmp connection');
+                }
+
+                return [
+                    '6.1.1' => 'Cyan Toner Cartridge', '8.1.1' => 100, '9.1.1' => 10,
+                    '6.1.2' => 'Waste Cartridge', '9.1.2' => -2,
+                    '6.1.3' => 'Black Drum Cartridge', '8.1.3' => 100, '9.1.3' => 43,
+                ];
+            }
+        });
+
+        $this->actingAs(User::factory()->create());
+        $this->getJson(route('xerox-order.levels'))->assertOk()
+            ->assertJsonPath('0.percent', 10)
+            ->assertJsonPath('1.wasteStatus', 'État non communiqué')
+            ->assertJsonPath('2.percent', 43);
+        $this->assertTrue($this->app->make(XeroxSupplies::class)->attemptedAlerts);
+    }
+
+    public function test_waste_toner_alerts_match_the_device_and_supply(): void
+    {
+        $this->app->instance(XeroxSupplies::class, new class extends XeroxSupplies
+        {
+            protected function readTable(): array
+            {
+                return [
+                    '6.1.1' => 'Waste Cartridge', '9.1.1' => -2,
+                    '6.1.2' => 'Waste Cartridge', '9.1.2' => -3,
+                    '6.1.3' => 'Waste Cartridge', '9.1.3' => 0,
+                    '6.1.4' => 'Waste Cartridge', '9.1.4' => -3,
+                    '6.1.5' => 'Collecteur', '5.1.5' => 4,
+                ] + $this->supplyAlerts([
+                    '4.2.1' => 11, '5.2.1' => 1, '7.2.1' => 15,
+                    '4.1.2' => 8, '5.1.2' => 1, '7.1.2' => 15,
+                    '4.1.3' => 11, '5.1.3' => 4, '7.1.3' => 14,
+                    '4.1.4' => 11, '5.1.4' => 5, '7.1.4' => 15,
+                ]);
+            }
+        });
+
+        $this->actingAs(User::factory()->create());
+        $this->getJson(route('xerox-order.levels'))->assertOk()
+            ->assertJsonPath('0.wasteStatus', 'État non communiqué')
+            ->assertJsonPath('1.wasteStatus', 'Capacité disponible')
+            ->assertJsonPath('2.wasteStatus', 'Plein')
+            ->assertJsonPath('3.wasteStatus', 'Presque plein')
+            ->assertJsonPath('4.wasteStatus', 'Plein');
+    }
+
     public function test_a_guest_cannot_access_or_submit_the_form(): void
     {
         $this->get(route('xerox-order'))->assertRedirect(route('login'));
         $this->post(route('xerox-order.cart.add'))->assertRedirect(route('login'));
         $this->post(route('xerox-order.store'))->assertRedirect(route('login'));
+    }
+
+    public function test_regular_users_cannot_open_the_order_form_change_the_cart_or_submit_an_order(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->get(route('dashboard'))->assertOk()->assertDontSeeText('Commander');
+        $this->get(route('xerox-order.history'))->assertOk()->assertDontSeeText('Retour aux consommables');
+        $this->get(route('xerox-order'))->assertForbidden();
+        $this->post(route('xerox-order.cart.add'))->assertForbidden();
+        $this->post(route('xerox-order.cart.update'))->assertForbidden();
+        $this->post(route('xerox-order.store'))->assertForbidden();
+    }
+
+    public function test_order_actions_require_admin_rights_even_without_route_authorization(): void
+    {
+        $product = XeroxProduct::factory()->create();
+        $this->actingAs(User::factory()->create());
+        $this->withoutMiddleware(Authorize::class);
+
+        $this->get(route('xerox-order'))->assertForbidden()->assertSessionMissing('xerox_order_token');
+        $this->post(route('xerox-order.cart.add'), ['product_id' => $product->id])
+            ->assertForbidden()->assertSessionMissing('xerox_cart');
+
+        $cart = [$product->id => 1];
+        $this->withSession(['xerox_cart' => $cart, 'xerox_order_token' => 'previous-token']);
+        $this->post(route('xerox-order.cart.update'), ['remove' => $product->id])
+            ->assertForbidden()->assertSessionHas('xerox_cart', $cart);
+        $this->post(route('xerox-order.store'), ['order_token' => 'previous-token', 'quantities' => $cart])
+            ->assertForbidden();
+        $this->assertDatabaseCount('xerox_orders', 0);
+    }
+
+    private function createAdministrator(): User
+    {
+        $user = User::factory()->create();
+        $user->groups()->attach(Group::query()->where('slug', Group::ADMIN)->firstOrFail());
+
+        return $user;
     }
 
     public function test_checkout_sends_the_cart_once_and_copies_the_requester_and_owner(): void
@@ -59,6 +214,8 @@ class XeroxOrderControllerTest extends TestCase
             'first_name' => 'Frédéric',
             'last_name' => 'Ledoux',
         ]);
+        $user->groups()->attach(Group::query()->where('slug', Group::ADMIN)->firstOrFail());
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSeeText('Commander');
         $black = XeroxProduct::factory()->create(['reference' => 'REF-A', 'name' => 'Toner noir']);
         $cyan = XeroxProduct::factory()->create(['reference' => 'REF-B', 'name' => 'Toner cyan']);
         $yellow = XeroxProduct::factory()->create(['reference' => 'REF-C', 'name' => 'Toner jaune']);
@@ -74,7 +231,7 @@ class XeroxOrderControllerTest extends TestCase
             ->assertSessionHas('xerox_cart', [$black->id => 1, $cyan->id => 2]);
 
         $token = $this->get(route('xerox-order'))->assertOk()
-            ->assertSeeText('Toner noir')->assertDontSeeText('Gérer le catalogue')->viewData('orderToken');
+            ->assertSeeText('Toner noir')->assertSeeText('Gérer le catalogue')->viewData('orderToken');
 
         $payload = ['order_token' => $token, 'quantities' => [$black->id => '1', $cyan->id => '3'], 'email' => 'usurpe@example.com'];
 
@@ -132,7 +289,7 @@ class XeroxOrderControllerTest extends TestCase
         $first = XeroxProduct::factory()->create();
         $second = XeroxProduct::factory()->create();
         $removed = XeroxProduct::factory()->create();
-        $token = $this->actingAs(User::factory()->create())->get(route('xerox-order'))->viewData('orderToken');
+        $token = $this->actingAs($this->createAdministrator())->get(route('xerox-order'))->viewData('orderToken');
 
         $this->from(route('xerox-order'))->post(route('xerox-order.store'), [
             'order_token' => $token, 'quantities' => [$first->id => '1'],
@@ -172,7 +329,7 @@ class XeroxOrderControllerTest extends TestCase
         config(['xerox.cc' => null]);
 
         $product = XeroxProduct::factory()->create();
-        $this->actingAs(User::factory()->create())->post(route('xerox-order.cart.add'), ['product_id' => $product->id]);
+        $this->actingAs($this->createAdministrator())->post(route('xerox-order.cart.add'), ['product_id' => $product->id]);
         $token = $this->get(route('xerox-order'))
             ->assertSeeText('L’envoi sera disponible après la configuration des destinataires.')
             ->viewData('orderToken');
@@ -192,7 +349,7 @@ class XeroxOrderControllerTest extends TestCase
             'message' => $awsMessage,
         ]));
         $product = XeroxProduct::factory()->create();
-        $this->actingAs(User::factory()->create())->post(route('xerox-order.cart.add'), ['product_id' => $product->id]);
+        $this->actingAs($this->createAdministrator())->post(route('xerox-order.cart.add'), ['product_id' => $product->id]);
         $token = $this->get(route('xerox-order'))->viewData('orderToken');
 
         $this->from(route('xerox-order'))->post(route('xerox-order.store'), [
@@ -229,7 +386,7 @@ class XeroxOrderControllerTest extends TestCase
             'connection_error' => true,
         ]));
         $product = XeroxProduct::factory()->create();
-        $this->actingAs(User::factory()->create())->post(route('xerox-order.cart.add'), ['product_id' => $product->id]);
+        $this->actingAs($this->createAdministrator())->post(route('xerox-order.cart.add'), ['product_id' => $product->id]);
         $token = $this->get(route('xerox-order'))->viewData('orderToken');
         $orderData = ['order_token' => $token, 'quantities' => [$product->id => '1']];
 

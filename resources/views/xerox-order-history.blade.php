@@ -15,7 +15,11 @@
     <main class="container py-5">
         <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap mb-4">
             <h1 class="h2 mb-0">Historique des commandes Xerox</h1>
-            <a class="btn btn-outline-primary" href="{{ route('xerox-order') }}">Retour aux consommables</a>
+            @can('manage-xerox-orders')
+                <a class="btn btn-outline-primary" href="{{ route('xerox-order') }}">Retour aux consommables</a>
+            @else
+                <a class="btn btn-outline-primary" href="{{ route('dashboard') }}">Retour au tableau de bord</a>
+            @endcan
         </div>
 
         @if (session('status'))

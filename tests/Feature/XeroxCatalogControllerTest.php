@@ -30,13 +30,12 @@ class XeroxCatalogControllerTest extends TestCase
             ->assertRedirect(route('xerox-catalog.index'));
         $this->assertSame('Cartouche noire', $product->refresh()->name);
 
-        $user = User::factory()->create();
-        $this->actingAs($user)->get(route('xerox-order'))->assertSeeText('Cartouche noire');
+        $this->get(route('xerox-order'))->assertSeeText('Cartouche noire');
 
         $this->actingAs($admin)->delete(route('xerox-catalog.destroy', $product))
             ->assertRedirect(route('xerox-catalog.index'));
         $this->assertModelMissing($product);
-        $this->actingAs($user)->get(route('xerox-order'))->assertSeeText('Le catalogue Xerox est vide.');
+        $this->get(route('xerox-order'))->assertSeeText('Le catalogue Xerox est vide.');
     }
 
     public function test_a_regular_user_cannot_access_or_change_the_catalog(): void

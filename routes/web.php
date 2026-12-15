@@ -36,13 +36,16 @@ Route::middleware('auth')->group(function (): void {
         ->whereNumber('ticket')
         ->middleware('throttle:10,1')
         ->name('support-request.resolve');
-    Route::get('/commande-xerox', [XeroxOrderController::class, 'index'])->block()->name('xerox-order');
-    Route::post('/commande-xerox/panier/ajouter', [XeroxOrderController::class, 'add'])->block()->name('xerox-order.cart.add');
-    Route::post('/commande-xerox/panier', [XeroxOrderController::class, 'updateCart'])->block()->name('xerox-order.cart.update');
-    Route::post('/commande-xerox', [XeroxOrderController::class, 'store'])
-        ->block(120)
-        ->middleware('throttle:10,1')
-        ->name('xerox-order.store');
+    Route::get('/commande-xerox/niveaux', [XeroxOrderController::class, 'levels'])->name('xerox-order.levels');
+    Route::middleware('can:manage-xerox-orders')->group(function (): void {
+        Route::get('/commande-xerox', [XeroxOrderController::class, 'index'])->block()->name('xerox-order');
+        Route::post('/commande-xerox/panier/ajouter', [XeroxOrderController::class, 'add'])->block()->name('xerox-order.cart.add');
+        Route::post('/commande-xerox/panier', [XeroxOrderController::class, 'updateCart'])->block()->name('xerox-order.cart.update');
+        Route::post('/commande-xerox', [XeroxOrderController::class, 'store'])
+            ->block(120)
+            ->middleware('throttle:10,1')
+            ->name('xerox-order.store');
+    });
     Route::get('/commande-xerox/historique', [XeroxOrderHistoryController::class, 'index'])->name('xerox-order.history');
     Route::delete('/commande-xerox/historique/{order}', [XeroxOrderHistoryController::class, 'destroy'])
         ->can('manage-xerox-orders')

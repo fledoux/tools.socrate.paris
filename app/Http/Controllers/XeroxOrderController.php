@@ -5,10 +5,13 @@ namespace App\Http\Controllers;
 use App\Mail\XeroxOrder as XeroxOrderMail;
 use App\Models\XeroxOrder;
 use App\Models\XeroxProduct;
+use App\Services\XeroxSupplies;
 use Aws\Exception\AwsException;
 use Aws\Exception\CredentialsException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -18,8 +21,15 @@ use PHPMailer\PHPMailer\Exception as MailException;
 
 class XeroxOrderController extends Controller
 {
+    public function levels(XeroxSupplies $supplies): JsonResponse
+    {
+        return response()->json($supplies->levels())->header('Cache-Control', 'private, no-store');
+    }
+
     public function index(Request $request): View
     {
+        Gate::authorize('manage-xerox-orders');
+
         $products = XeroxProduct::query()->orderBy('name')->orderBy('reference')->get()->keyBy('id');
         $cart = $request->session()->get('xerox_cart', []);
         $availableCart = array_intersect_key($cart, $products->all());
@@ -36,6 +46,8 @@ class XeroxOrderController extends Controller
 
     public function add(Request $request): RedirectResponse
     {
+        Gate::authorize('manage-xerox-orders');
+
         $validated = $request->validate([
             'product_id' => ['required', 'integer'],
         ], [
@@ -56,6 +68,8 @@ class XeroxOrderController extends Controller
 
     public function updateCart(Request $request): RedirectResponse
     {
+        Gate::authorize('manage-xerox-orders');
+
         if ($request->has('remove')) {
             $validated = $request->validate(['remove' => ['required', 'integer']]);
             $cart = $request->session()->get('xerox_cart', []);
@@ -72,6 +86,8 @@ class XeroxOrderController extends Controller
 
     public function store(Request $request, XeroxOrderMail $mailer): RedirectResponse
     {
+        Gate::authorize('manage-xerox-orders');
+
         $validated = $request->validate([
             'order_token' => ['required', 'string', Rule::in([(string) $request->session()->get('xerox_order_token')])],
         ], [

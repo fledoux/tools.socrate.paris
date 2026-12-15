@@ -63,7 +63,7 @@
                 <div class="col-md-6 col-lg-4">
                     <section class="card">
                         <div class="card-body p-4">
-                            <h2 class="h5 mb-3"><i class="far fa-print me-2" aria-hidden="true"></i> Consommables Xerox</h2>
+                            <h2 class="h5 mb-3"><i class="far fa-print me-2" aria-hidden="true"></i> Imprimante Xerox</h2>
                             @include('xerox.levels')
                         </div>
                     </section>

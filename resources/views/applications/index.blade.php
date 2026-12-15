@@ -2,6 +2,16 @@
 @section('content')
 <div class="d-flex align-items-center gap-2 flex-wrap mb-4">
     <h1 class="h2 me-auto mb-0">Mes applications</h1>
+    <form class="col-12 col-lg-4 order-last order-lg-0" role="search" action="https://www.google.com/search" method="get"
+          target="_blank" rel="noopener noreferrer">
+        <div class="input-group">
+            <input class="form-control" type="search" name="q" placeholder="Rechercher sur Google"
+                   aria-label="Rechercher sur Google" required>
+            <button class="btn btn-outline-primary" type="submit" aria-label="Rechercher sur Google dans un nouvel onglet">
+                <i class="far fa-magnifying-glass" aria-hidden="true"></i>
+            </button>
+        </div>
+    </form>
     @can('manage-applications')
         <a class="btn btn-outline-primary" href="{{ route('applications.admin.index') }}">Administration</a>
     @endcan

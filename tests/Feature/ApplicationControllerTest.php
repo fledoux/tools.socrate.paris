@@ -52,6 +52,16 @@ class ApplicationControllerTest extends TestCase
         $this->assertModelMissing($app);
     }
 
+    public function test_google_search_opens_in_a_new_tab_separately_from_catalog_filters(): void
+    {
+        $this->actingAs(User::factory()->create())->get(route('applications.index'))->assertOk()
+            ->assertSeeInOrder([
+                'action="https://www.google.com/search"', 'method="get"', 'target="_blank"',
+                'type="search" name="q"', 'type="submit"', '</form>', 'id="filters"', 'id="search"',
+            ], false);
+        $this->get(route('dashboard'))->assertDontSee('https://www.google.com/search');
+    }
+
     public function test_agency_and_group_permissions_are_cumulative_even_for_favorites(): void
     {
         $admin = $this->admin();

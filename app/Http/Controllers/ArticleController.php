@@ -28,7 +28,7 @@ class ArticleController extends Controller
         $search = trim($request->string('q')->toString());
         $editing = $request->routeIs('knowledge.edit', 'knowledge.create');
         $canPublish = $user->can('publish', Article::class);
-        $drafts = $canPublish ? ArticleDrafts::ownedBy($user)->latest('updated_at')->get(['id', 'article_id', 'title', 'version']) : collect();
+        $drafts = $canPublish ? ArticleDrafts::ownedBy($user)->latest('updated_at')->get(['id', 'article_id', 'title', 'menu_title', 'version']) : collect();
         $draft = null;
         if ($editing && $request->filled('draft')) {
             abort_unless($canPublish, 404);
@@ -38,7 +38,7 @@ class ArticleController extends Controller
             $draft = ArticleDrafts::ownedBy($user)->where('article_id', $article->id)->first();
         }
         $visible = Article::visibleTo($user);
-        $nodes = (clone $visible)->select(['id', 'title', 'parent_id', 'shared', 'updated_at'])
+        $nodes = (clone $visible)->select(['id', 'title', 'menu_title', 'parent_id', 'shared', 'ignore_parent_groups', 'updated_at'])
             ->with(['groups' => fn (BelongsToMany $query): BelongsToMany => $query->select('groups.id', 'groups.name')->orderBy('groups.name')])
             ->orderBy('position')->orderBy('title')->orderBy('id')->get()->keyBy('id');
         $path = collect();
@@ -51,7 +51,9 @@ class ArticleController extends Controller
         $results = $nodes;
         if ($search !== '') {
             $matches = $visible->where(function (Builder $query) use ($search): void {
-                $query->where('title', 'like', '%'.$search.'%')->orWhere('body', 'like', '%'.$search.'%');
+                $query->where('title', 'like', '%'.$search.'%')
+                    ->orWhere('menu_title', 'like', '%'.$search.'%')
+                    ->orWhere('body', 'like', '%'.$search.'%');
             })->pluck('id');
             $results = $nodes->only($matches->all());
         }
@@ -85,7 +87,7 @@ class ArticleController extends Controller
             'draft' => $draft,
             'readerGroups' => $editing && $canPublish ? Group::knowledge()->orderBy('name')->get(['id', 'name']) : collect(),
             'selectedGroups' => $editing && $canPublish ? ArticleDrafts::groupIds($article, $draft) : [],
-            'byParent' => $nodes->groupBy('parent_id'),
+            'byParent' => $nodes->groupBy(fn (Article $node): int => $nodes->has($node->parent_id) ? $node->parent_id : 0),
         ]);
     }
 
@@ -114,6 +116,7 @@ class ArticleController extends Controller
                 throw ValidationException::withMessages(['parent_id' => 'Déplacez ou archivez les sous-articles avant de continuer.']);
             }
             $entry->parent_id = null;
+            $entry->ignore_parent_groups = false;
             $entry->archived = ! $entry->archived;
             $entry->version++;
             $entry->save();
@@ -124,7 +127,7 @@ class ArticleController extends Controller
 
     public function preview(Request $request): Response
     {
-        $request->validate(['body' => 'nullable|string|max:100000']);
+        $request->validate(['body' => 'nullable|string']);
 
         return response(Article::renderBody($request->input('body')));
     }
@@ -172,13 +175,17 @@ class ArticleController extends Controller
                 }
             }
             array_splice($order, $index, 0, [$entry->id]);
+            $changes = ['parent_id' => $parentId];
+            if ($parentId === null) {
+                $changes['ignore_parent_groups'] = false;
+            }
             if ($parentId !== $entry->parent_id) {
                 DB::table('article_drafts')->where('article_id', $entry->id)->where('parent_id', $entry->parent_id)
-                    ->update(['parent_id' => $parentId]);
+                    ->update($changes);
             }
             foreach ($order as $position => $id) {
                 if ($id === $entry->id || $siblings[$id] !== $position) {
-                    DB::table('articles')->where('id', $id)->update(['position' => $position, 'parent_id' => $parentId]);
+                    DB::table('articles')->where('id', $id)->update(['position' => $position] + $changes);
                 }
             }
         }, 3);
@@ -207,11 +214,16 @@ class ArticleController extends Controller
                 $entry->user_id = $request->user()->id;
                 $entry->shared = $request->boolean('shared');
             }
-            if (! $article || ! $request->has('original_parent_id') || $request->integer('original_parent_id') !== $request->integer('parent_id')) {
+            if ($request->missing('parent_id')) {
+                $entry->parent_id = $draft ? $draft->parent_id : $entry->parent_id;
+            } elseif (! $article || ! $request->has('original_parent_id') || $request->integer('original_parent_id') !== $request->integer('parent_id')) {
                 $entry->parent_id = $request->integer('parent_id') ?: null;
             }
             $this->checkParent($entry, $entry->parent_id);
+            $entry->ignore_parent_groups = $entry->shared && $entry->parent_id !== null
+                && $request->validated('ignore_parent_groups', $draft?->ignore_parent_groups ?? $entry->ignore_parent_groups);
             $entry->title = $request->validated('title');
+            $entry->menu_title = $request->validated('menu_title', $draft ? $draft->menu_title : $entry->menu_title);
             $entry->body = ArticleContent::forStorage($request->validated('body'));
             $ids = $request->validated('applications', []);
             $allowed = Application::visibleTo($request->user());

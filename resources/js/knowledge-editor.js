@@ -1,10 +1,12 @@
 import '../css/knowledge-editor.css';
-import { ArticleDocument, ArticleTitle, focusBody, updateFields } from './article-title.js';
-import { Editor } from '@tiptap/core';
+import { ArticleDocument, ArticleTitle, articleBody, focusBody } from './article-title.js';
+import { Editor, Mark } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
+import { Code } from '@tiptap/extension-code';
+import { ArticleCodeBlock, ArticleListItem, isCodeSelection } from './article-code.js';
 import { BubbleMenu } from '@tiptap/extension-bubble-menu';
 import { DragHandle } from '@tiptap/extension-drag-handle';
-import { Image } from '@tiptap/extension-image';
+import { ArticleImage } from './article-image.js';
 import { TableKit } from '@tiptap/extension-table';
 import { NodeSelection } from '@tiptap/pm/state';
 import { linkPicker, isWebAddress } from './article-links.js';
@@ -17,6 +19,8 @@ const field = document.getElementById('body');
 const form = document.getElementById('article-form');
 const token = form.elements.namedItem('_token').value;
 const menu = document.getElementById('format-menu');
+const colorInput = document.getElementById('text-color');
+const resetColor = menu.querySelector('[data-command="resetColor"]');
 const grip = document.getElementById('block-grip');
 const type = document.getElementById('block-type');
 const error = document.getElementById('editor-error');
@@ -29,7 +33,19 @@ const undo = tools.querySelector('[data-command="undo"]');
 const redo = tools.querySelector('[data-command="redo"]');
 let hovered = -1;
 let uploading = false;
-const drafts = draftSaving(form, () => uploading);
+const drafts = draftSaving(form, () => uploading, syncBody);
+
+const TextColor = Mark.create({
+    name: 'textColor',
+    addAttributes: () => ({ color: { default: null, parseHTML: element => element.dataset.color } }),
+    parseHTML: () => [{
+        tag: 'span[data-color]',
+        getAttrs: element => /^#[a-f0-9]{6}$/i.test(element.dataset.color) ? {} : false,
+    }],
+    renderHTML: ({ mark }) => ['span', {
+        'data-color': mark.attrs.color, style: '--article-color:' + mark.attrs.color,
+    }, 0],
+});
 
 function updateDocumentState(editor) {
     const doc = editor.state.doc;
@@ -41,12 +57,25 @@ function updateDocumentState(editor) {
 }
 
 function updateControls(editor) {
+    const image = editor.state.selection.node?.type.name === 'image';
+    menu.toggleAttribute('data-image', image);
+    if (image) {
+        const { width, height } = editor.state.selection.node.attrs;
+        document.getElementById('image-size').textContent = width && height ? width + ' × ' + height + ' px' : '';
+    }
     document.getElementById('move-actions').hidden = !(editor.state.selection instanceof NodeSelection);
     document.getElementById('table-actions').hidden = !editor.isActive('table') || !preview.hidden;
-    type.value = editor.isActive('heading', { level: 2 }) ? 'h2' :
+    const codeBlock = isCodeSelection(editor.state);
+    type.value = codeBlock ? 'codeBlock' : editor.isActive('heading', { level: 2 }) ? 'h2' :
         editor.isActive('heading', { level: 3 }) ? 'h3' : editor.isActive('blockquote') ? 'blockquote' : 'p';
+    const color = editor.getAttributes('textColor').color;
+    colorInput.value = color || '#0d6efd';
+    colorInput.parentElement.style.setProperty('--ink', color || 'currentColor');
+    resetColor.hidden = !color;
     menu.querySelectorAll('[data-command]').forEach(button => {
-        button.setAttribute('aria-pressed', String(editor.isActive(button.dataset.command)));
+        const active = button.dataset.command === 'codeBlock' ? codeBlock : editor.isActive(button.dataset.command);
+        button.setAttribute('aria-pressed', String(active));
+        button.disabled = codeBlock && ['bold', 'italic', 'underline', 'strike', 'code', 'link', 'unlink'].includes(button.dataset.command);
     });
 }
 
@@ -60,14 +89,21 @@ const editor = new Editor({
         ArticleTitle,
         StarterKit.configure({
             document: false,
+            code: false,
+            codeBlock: false,
+            listItem: false,
             link: {
                 openOnClick: false,
                 defaultProtocol: 'https',
                 isAllowedUri: href => isWebAddress(href) || /^(\/(?![\/\\])|#|mailto:)/i.test(href),
             },
         }),
+        ArticleListItem,
+        Code.extend({ excludes: 'code bold italic strike underline link' }),
+        ArticleCodeBlock,
+        TextColor,
         TableKit.configure({ table: { resizable: false } }),
-        Image.configure({ allowBase64: false }),
+        ArticleImage,
         BubbleMenu.configure({
             element: menu,
             appendTo: () => document.body,
@@ -75,7 +111,10 @@ const editor = new Editor({
             shouldShow: ({ editor, view, state, from }) =>
                 (view.hasFocus() || menu.contains(document.activeElement)) && !state.selection.empty
                 && from >= state.doc.firstChild.nodeSize && editor.isEditable,
-            options: { placement: 'top-start', offset: 8, flip: true, shift: { padding: 8 } },
+            options: {
+                strategy: 'fixed', placement: 'top-start', offset: 8, flip: true, shift: { padding: 8 },
+                onShow: () => menu.showPopover?.(),
+            },
         }),
         DragHandle.configure({
             render: () => grip,
@@ -118,17 +157,32 @@ const editor = new Editor({
         },
     },
     onUpdate({ editor }) {
-        updateDocumentState(editor);
-        updateFields(editor, title, field, root.dataset.prefix);
+        title.value = editor.state.doc.firstChild.textContent.trim() || 'Sans titre';
         drafts.changed();
-        error.textContent = field.value.length > 100000 ? 'Article trop long. Réduisez le contenu.' : '';
+        document.getElementById('current-title').textContent = title.value;
+        updateDocumentState(editor);
+        error.textContent = '';
         updateControls(editor);
     },
     onSelectionUpdate: ({ editor }) => updateControls(editor),
 });
 
+const initialLegacyDoc = field.value.startsWith(root.dataset.prefix) ? null : editor.state.doc;
+const originalBody = field.value;
+
+function syncBody() {
+    try {
+        field.value = editor.state.doc === initialLegacyDoc ? originalBody : articleBody(editor, root.dataset.prefix);
+        return true;
+    } catch {
+        error.textContent = 'Lecture du contenu impossible. Copiez votre texte avant de recharger.';
+        return false;
+    }
+}
+
 const chooseLink = linkPicker(editor);
 updateDocumentState(editor);
+updateControls(editor);
 document.addEventListener('click', event => {
     if (!insertMenu.contains(event.target)) insertMenu.open = false;
 });
@@ -157,9 +211,17 @@ function moveBlock(up) {
 }
 
 function runCommand(action) {
-    if (['link', 'table', 'image'].includes(action)) focusBody(editor);
+    if (['link', 'table', 'image', 'insertCodeBlock'].includes(action)) focusBody(editor);
     const chain = editor.chain().focus();
     switch (action) {
+        case 'resetColor': return chain.unsetMark('textColor').run();
+        case 'code': return chain.toggleCode().run();
+        case 'codeBlock': return chain.toggleCodeBlock().run();
+        case 'insertCodeBlock': {
+            const { empty, $from } = editor.state.selection;
+            if (!empty || ($from.parent.isTextblock && !$from.parent.content.size)) return chain.setCodeBlock().run();
+            return chain.insertContentAt($from.after(1), { type: 'codeBlock' }).run();
+        }
         case 'link': return chooseLink();
         case 'unlink': return chain.extendMarkRange('link').unsetLink().run();
         case 'bold': return chain.toggleBold().run();
@@ -175,6 +237,7 @@ function runCommand(action) {
         case 'addRowAfter': case 'addColumnAfter': case 'deleteRow': case 'deleteColumn': case 'deleteTable':
             return chain[action]().run();
         case 'image': return imageInput.click();
+        case 'resetImage': return chain.resetAttributes('image', ['width', 'height']).run();
         case 'up': case 'down': return moveBlock(action === 'up');
         case 'add': return chain.insertContentAt(editor.state.selection.to, { type: 'paragraph' }).run();
         case 'delete': return chain.deleteSelection().run();
@@ -192,8 +255,23 @@ for (const container of [menu, root, tools]) {
         runCommand(button.dataset.command);
     });
 }
+function applyTextColor() {
+    if (!editor.state.selection.empty && !editor.isActive('textColor', { color: colorInput.value })) {
+        editor.commands.setMark('textColor', { color: colorInput.value });
+    }
+}
+colorInput.addEventListener('input', applyTextColor);
+colorInput.addEventListener('change', () => {
+    applyTextColor();
+    editor.commands.focus();
+});
 type.addEventListener('change', () => {
-    const chain = editor.chain().focus().clearNodes();
+    const chain = editor.chain().focus();
+    if (type.value === 'p') {
+        if (editor.isActive('blockquote')) chain.unsetBlockquote();
+        chain.setParagraph();
+    }
+    if (type.value === 'codeBlock') chain.setCodeBlock();
     if (type.value === 'blockquote') chain.setBlockquote();
     if (type.value.startsWith('h')) chain.setHeading({ level: Number(type.value[1]) });
     chain.run();
@@ -237,9 +315,12 @@ toggle.addEventListener('click', async () => {
     if (show) {
         toggle.disabled = true;
         try {
+            const data = new FormData();
+            if (!syncBody()) return;
+            data.set('body', field.value);
             const response = await fetch(root.dataset.preview, {
                 method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token },
-                body: new URLSearchParams({ body: field.value }),
+                body: data,
             });
             if (!response.ok || response.redirected) throw new Error();
             preview.innerHTML = await response.text();
@@ -266,9 +347,9 @@ form.addEventListener('submit', event => {
         return;
     }
     if (!title.value.trim()) title.value = 'Sans titre';
-    if (uploading || field.value.length > 100000) {
+    if (uploading) {
         event.preventDefault();
-        error.textContent = uploading ? 'Attendez la fin de l’envoi.' : 'Article trop long. Réduisez le contenu.';
+        error.textContent = 'Attendez la fin de l’envoi.';
         return;
     }
     drafts.submit(event);

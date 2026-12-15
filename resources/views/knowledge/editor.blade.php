@@ -3,8 +3,9 @@
     $selectedParent = old('parent_id', $draft ? $draft->parent_id : ($article ? $article->parent_id : $parent?->id));
     $conflict = $draft && $article && ($draft->article_version !== $article->version || $article->archived);
     $restricted = old('audience', $selectedGroups ? 'groups' : 'all') === 'groups';
+    $independent = old('ignore_parent_groups', $draft?->ignore_parent_groups ?? $article?->ignore_parent_groups);
 @endphp
-<form method="post" id="article-form" data-article="{{ $article?->id }}" action="{{ $article ? route('knowledge.update', $article) : route('knowledge.store') }}">
+<form method="post" enctype="multipart/form-data" id="article-form" data-article="{{ $article?->id }}" action="{{ $article ? route('knowledge.update', $article) : route('knowledge.store') }}">
     @csrf
     @if ($article)
         @method('PUT')
@@ -21,7 +22,12 @@
         <div class="alert alert-warning" role="alert" id="draft-conflict">L’article publié a changé ou a été archivé. Copiez votre texte avant de supprimer ce brouillon pour repartir de la dernière version.</div>
     @endif
     <section id="article-options" class="small p-3 mb-4 bg-body-tertiary rounded-3" @unless ($errors->any()) hidden @endunless>
-        <h2 class="h6 mb-3">Options de l’article</h2>
+        <h2 class="h6 mb-3">Préférences de l’article</h2>
+        <label class="d-block mb-3">Titre du menu <span class="text-body-secondary">(facultatif)</span>
+            <input type="text" name="menu_title" class="form-control" maxlength="60"
+                   value="{{ old('menu_title', $draft ? $draft->menu_title : $article?->menu_title) }}"
+                   placeholder="Par défaut, le titre de l’article">
+        </label>
         <div class="row g-2 mb-3">
             <label class="col-sm-4">Espace
                 <select class="form-select" id="space" name="shared" @disabled($article || !$canPublish)>
@@ -45,8 +51,14 @@
         @if ($canPublish)
             <fieldset id="readers" class="mb-3" @unless ($isShared) hidden disabled @endunless>
                 <legend class="fs-6 fw-semibold">Qui peut lire cet article ?</legend>
+                <label class="form-check mb-2" id="parent-access" @unless ($selectedParent) hidden @endunless>
+                    <input type="hidden" name="ignore_parent_groups" value="0">
+                    <input class="form-check-input" type="checkbox" id="ignore-parent-groups" name="ignore_parent_groups" value="1" @checked($independent)>
+                    Ignorer les groupes du parent
+                </label>
                 <label class="form-check form-check-inline">
-                    <input class="form-check-input" type="radio" name="audience" value="all" @checked(!$restricted)> Tous
+                    <input class="form-check-input" type="radio" name="audience" value="all" @checked(!$restricted)>
+                    <span id="all-readers">Tous</span>
                 </label>
                 @if ($readerGroups->isNotEmpty())
                     <label class="form-check form-check-inline">
@@ -125,12 +137,28 @@
             groups.querySelector('input').setCustomValidity(missing ? 'Sélectionnez au moins un groupe.' : '');
         }
         const parent = document.getElementById('parent').value;
-        const description = restricted
-            ? 'Les administrateurs et les membres d’au moins un groupe coché pourront lire cet article.'
-            : 'Tous les collaborateurs pourront lire cet article.';
-        document.getElementById('audience').textContent = shared
-            ? description + (parent ? ' L’accès au parent reste obligatoire.' : '') + ' Les sous-articles héritent de ces restrictions.'
-            : 'Vous seul pourrez lire cet article.';
+        const independent = document.getElementById('ignore-parent-groups');
+        const inherits = shared && parent && !independent?.checked;
+        if (readers) {
+            document.getElementById('parent-access').hidden = !parent;
+            if (!parent) independent.checked = false;
+            document.getElementById('all-readers').textContent = inherits ? 'Tous les lecteurs du parent' : 'Tous';
+        }
+        let description = 'Vous seul pourrez lire cet article.';
+        if (shared) {
+            if (inherits) {
+                description = restricted
+                    ? 'Les lecteurs doivent avoir accès au parent et appartenir à au moins un groupe coché.'
+                    : 'Cet article reprend les droits de lecture du parent.';
+            } else {
+                description = restricted
+                    ? 'Les administrateurs et les membres d’au moins un groupe coché pourront lire cet article.'
+                    : 'Tous les collaborateurs pourront lire cet article.';
+                if (parent) description += ' Le parent conserve ses droits actuels.';
+            }
+            description += ' Les sous-articles héritent de ce choix par défaut.';
+        }
+        document.getElementById('audience').textContent = description;
         document.getElementById('save').textContent = !shared ? 'Enregistrer' : restricted ? 'Publier pour les groupes choisis' : 'Publier';
     }
     function updateSpace() {
@@ -142,14 +170,14 @@
         document.querySelectorAll('[data-personal]').forEach(label => {
             label.hidden = label.querySelector('input').disabled = shared;
         });
-        document.getElementById('space-label').textContent = shared ? 'Espace de travail' : 'Privée';
         document.getElementById('save-draft').hidden = !shared;
         document.getElementById('draft-info').hidden = !shared;
         space.options[0].disabled = Boolean(document.getElementById('article-form').elements.draft_id.value);
         updateAudience();
     }
     space.addEventListener('change', updateSpace);
-    options.addEventListener('change', updateAudience);
+    document.getElementById('readers')?.addEventListener('change', updateAudience);
+    document.getElementById('parent').addEventListener('change', updateAudience);
     updateSpace();
 </script>
 @endpush

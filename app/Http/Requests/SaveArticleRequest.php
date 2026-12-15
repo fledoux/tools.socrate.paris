@@ -23,7 +23,8 @@ class SaveArticleRequest extends FormRequest
 
         return [
             'title' => 'required|string|max:180',
-            'body' => 'nullable|string|max:100000',
+            'menu_title' => 'nullable|string|max:60',
+            'body' => 'nullable|string',
             'parent_id' => 'nullable|integer|min:1',
             'shared' => $this->route('article') ? 'prohibited' : 'sometimes|boolean',
             'intent' => 'sometimes|in:draft,publish',
@@ -34,6 +35,7 @@ class SaveArticleRequest extends FormRequest
             'applications' => 'sometimes|array|max:100',
             'applications.*' => 'integer|distinct|min:1',
             'audience' => $shared ? 'sometimes|in:all,groups' : 'prohibited',
+            'ignore_parent_groups' => $shared ? 'sometimes|boolean' : 'prohibited',
             'groups' => $shared ? 'required_if:audience,groups|prohibited_if:audience,all|array|min:1' : 'prohibited',
             'groups.*' => 'integer|distinct|exists:groups,id,knowledge_only,1',
         ];
@@ -42,6 +44,7 @@ class SaveArticleRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'menu_title.max' => 'Le titre du menu est limité à 60 caractères.',
             'groups.required_if' => 'Sélectionnez au moins un groupe ou choisissez Tous.',
             'groups.*.exists' => 'Ce groupe de lecture est introuvable. Actualisez la liste.',
         ];

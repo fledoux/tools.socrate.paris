@@ -17,20 +17,35 @@
     </div>
 </div>
 <div hidden>
-    <div id="format-menu" class="bg-body text-body border rounded-3 shadow p-1" role="toolbar" aria-label="Mise en forme">
+    <div id="format-menu" class="bg-body text-body border rounded-3 shadow p-1" popover="manual" role="toolbar" aria-label="Mise en forme">
         <select id="block-type" aria-label="Type de bloc" class="form-select form-select-sm">
             <option value="p">Paragraphe</option>
             <option value="h2">Titre</option>
             <option value="h3">Sous-titre</option>
             <option value="blockquote">Citation</option>
+            <option value="codeBlock">Bloc de code</option>
         </select>
-        @foreach (['bold'=>'Gras','italic'=>'Italique','underline'=>'Souligner','strike'=>'Barrer','bulletList'=>'Liste à puces','orderedList'=>'Liste numérotée','link'=>'Lien','unlink'=>'Retirer le lien','clear'=>'Effacer la mise en forme'] as $command=>$label)
+        <label class="btn btn-sm position-relative" id="color-picker" title="Couleur du texte">
+            <i class="far fa-font" aria-hidden="true"></i>
+            <input id="text-color" type="color" list="suggested-colors" aria-label="Couleur du texte">
+        </label>
+        <datalist id="suggested-colors">
+            @foreach (['#212529','#6c757d','#ffffff','#dc3545','#fd7e14','#ffc107','#198754','#0d9488','#0d6efd','#6f42c1','#d63384'] as $color)
+                <option value="{{ $color }}"></option>
+            @endforeach
+        </datalist>
+        <button type="button" class="btn btn-sm" data-command="resetColor" title="Couleur par défaut" aria-label="Couleur par défaut" hidden>
+            <i class="far fa-rotate-left" aria-hidden="true"></i>
+        </button>
+        @foreach (['bold'=>'Gras','italic'=>'Italique','underline'=>'Souligner','strike'=>'Barrer','code'=>'Code en ligne','codeBlock'=>'Bloc de code','bulletList'=>'Liste à puces','orderedList'=>'Liste numérotée','link'=>'Lien','unlink'=>'Retirer le lien','clear'=>'Effacer la mise en forme'] as $command=>$label)
             <button type="button" class="btn btn-sm" data-command="{{ $command }}" title="{{ $label }}" aria-label="{{ $label }}">
                 @switch($command)
                     @case('bold') <b>G</b> @break
                     @case('italic') <i>I</i> @break
                     @case('underline') <u>S</u> @break
                     @case('strike') <s>B</s> @break
+                    @case('code') <i class="far fa-code" aria-hidden="true"></i> @break
+                    @case('codeBlock') <i class="far fa-square-code" aria-hidden="true"></i> @break
                     @case('bulletList') <i class="far fa-list-ul"></i> @break
                     @case('orderedList') <i class="far fa-list-ol"></i> @break
                     @case('link') <i class="far fa-link"></i> @break
@@ -39,6 +54,10 @@
                 @endswitch
             </button>
         @endforeach
+        <span id="image-actions">
+            <span id="image-size" class="small text-body-secondary"></span>
+            <button type="button" class="btn btn-sm" data-command="resetImage">Taille d’origine</button>
+        </span>
         <span id="move-actions" class="border-start ps-1" hidden>
             @foreach (['up'=>'Monter','down'=>'Descendre','add'=>'Ajouter un paragraphe','delete'=>'Supprimer le bloc'] as $action=>$title)
                 <button type="button" class="btn btn-sm" data-command="{{ $action }}" title="{{ $title }}" aria-label="{{ $title }}">{{ ['up'=>'↑','down'=>'↓','add'=>'＋','delete'=>'×'][$action] }}</button>

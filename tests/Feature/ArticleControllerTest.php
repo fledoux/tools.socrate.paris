@@ -63,6 +63,49 @@ class ArticleControllerTest extends TestCase
         $this->patch(route('knowledge.archive', $article))->assertForbidden();
     }
 
+    public function test_optional_menu_title_is_searchable_and_leaves_the_article_title_intact(): void
+    {
+        $title = 'Configuration de votre messagerie sur iPhone et Mac';
+        $this->actingAs(User::factory()->create())->post(route('knowledge.store'), [
+            'title' => $title, 'menu_title' => 'Mail & Apple',
+        ])->assertSessionHasNoErrors();
+        $article = Article::firstOrFail();
+        $this->get(route('knowledge.show', $article))->assertOk()
+            ->assertSee('>Mail &amp; Apple</a>', false)
+            ->assertSee('title="'.$title.'"', false)
+            ->assertSee('>'.$title.'</h1>', false);
+        $this->get(route('knowledge.list', ['q' => 'Apple']))
+            ->assertViewHas('results', fn ($results): bool => $results->contains($article));
+
+        $url = route('knowledge.update', $article);
+        $fields = ['title' => $title, 'version' => 1];
+        $this->putJson($url, ['menu_title' => str_repeat('a', 61)] + $fields)->assertJsonValidationErrors('menu_title');
+        $this->put($url, ['menu_title' => ''] + $fields)->assertSessionHasNoErrors();
+        $this->assertNull($article->refresh()->menu_title);
+        $this->get(route('knowledge.index'))->assertSeeText($title)->assertDontSeeText('Mail & Apple');
+    }
+
+    public function test_a_draft_menu_title_is_private_until_publication(): void
+    {
+        $author = $this->admin();
+        $reader = User::factory()->create();
+        $article = Article::factory()->create(['shared' => true, 'menu_title' => 'Ancien nom']);
+        $url = route('knowledge.update', $article);
+        $fields = ['title' => $article->title, 'version' => 1];
+        $draft = $this->actingAs($author)->putJson($url, [
+            'intent' => 'draft', 'menu_title' => 'Nouveau nom',
+        ] + $fields)->assertOk()->json();
+        $this->get(route('knowledge.edit', $article))->assertOk()
+            ->assertSeeText('Nouveau nom')->assertSee('value="Nouveau nom"', false);
+        $this->actingAs($reader)->get(route('knowledge.index'))
+            ->assertSeeText('Ancien nom')->assertDontSee('Nouveau nom');
+        $this->actingAs($author)->put($url, [
+            'intent' => 'publish', 'draft_id' => $draft['id'], 'draft_version' => 1,
+        ] + $fields)->assertSessionHasNoErrors();
+        $this->actingAs($reader)->get(route('knowledge.index'))
+            ->assertSeeText('Nouveau nom')->assertDontSeeText('Ancien nom');
+    }
+
     public function test_nested_articles_cannot_create_cycles_or_move_to_another_space(): void
     {
         $user = User::factory()->create();
@@ -133,6 +176,55 @@ class ArticleControllerTest extends TestCase
         $this->get(route('knowledge.edit', $article))->assertOk()->assertSee($html, false);
     }
 
+    public function test_long_articles_keep_all_paragraphs_through_preview_draft_and_publication(): void
+    {
+        $html = str_repeat('<p>Vérifiez les paramètres de votre messagerie professionnelle.</p>', 2000)
+            .'<p>Dernière étape</p>';
+        $fields = ['title' => 'Guide complet', 'shared' => 1, 'body' => ArticleContent::BLOCKS.$html];
+        $this->actingAs($this->admin());
+        $this->post(route('knowledge.preview'), ['body' => $fields['body']])->assertOk()->assertContent($html);
+
+        $draft = $this->postJson(route('knowledge.store'), ['intent' => 'draft'] + $fields)->assertOk()->json();
+        $this->get($draft['url'])->assertOk()->assertSee($html, false);
+        $this->post(route('knowledge.store'), [
+            'intent' => 'publish', 'draft_id' => $draft['id'], 'draft_version' => $draft['version'],
+        ] + $fields)->assertSessionHasNoErrors();
+        $article = Article::firstOrFail();
+        $this->assertSame($fields['body'], $article->body);
+        $this->get(route('knowledge.show', $article))->assertOk()->assertSee($html, false);
+    }
+
+    public function test_text_color_and_code_survive_preview_saving_and_reopening(): void
+    {
+        $html = '<p><span data-color="#a43bd2" style="--article-color:#a43bd2">Important</span> '
+            .'<code>npm <span data-color="#1257ad" style="--article-color:#1257ad">ci</span></code></p>'
+            .'<ul><li><pre><code><span data-color="#dc3545" style="--article-color:#dc3545">if</span>'
+            ." (a &lt; b) {\n    run();\n}</code></pre></li></ul>"
+            .'<ol><li><pre><code>npm ci</code></pre></li><li><pre><code>npm run build</code></pre></li></ol>';
+        $body = ArticleContent::BLOCKS.$html;
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('knowledge.preview'), ['body' => $body])->assertOk()->assertSee($html, false);
+        $this->post(route('knowledge.store'), ['title' => 'Exemple', 'body' => $body])->assertSessionHasNoErrors();
+        $article = Article::firstOrFail();
+        $this->get(route('knowledge.show', $article))->assertOk()->assertSee($html, false);
+        $this->get(route('knowledge.edit', $article))->assertOk()->assertSee($html, false)
+            ->assertSee('aria-label="Couleur du texte"', false)->assertSee('aria-label="Code en ligne"', false)
+            ->assertSee('aria-label="Bloc de code"', false)->assertSee('data-command="insertCodeBlock"', false);
+    }
+
+    public function test_editor_accepts_only_hex_colors_and_discards_supplied_styles(): void
+    {
+        $body = ArticleContent::BLOCKS.'<p><span data-color="#abcdef" style="position:fixed">Un</span>'
+            .'<span data-color="#123456;background:url(https://example.org)">Deux</span>'
+            .'<span style="color:red" onclick="attack()">Trois</span></p>';
+
+        $this->actingAs(User::factory()->create())->post(route('knowledge.preview'), ['body' => $body])
+            ->assertOk()->assertSee('<span data-color="#abcdef" style="--article-color:#abcdef">Un</span>', false)
+            ->assertSee('<span>Deux</span><span>Trois</span>', false)
+            ->assertDontSee('position:fixed')->assertDontSee('background:url')->assertDontSee('attack()');
+    }
+
     public function test_visual_editor_limits_markup_and_links_on_preview_and_save(): void
     {
         $body = ArticleContent::BLOCKS.'<p onclick="attack()"><script>attack()</script><a href="javascript:attack()">Test</a><a href="https://example.org">Aide</a><img src="x" onerror="attack()"></p>';
@@ -167,15 +259,83 @@ class ArticleControllerTest extends TestCase
         ])->assertCreated()->json('url');
         $this->get($url)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->actingAs($reader)->get($url)->assertNotFound();
-        $fields = ['title' => 'Procédure illustrée', 'position' => 1, 'body' => ArticleContent::BLOCKS.'<img src="'.$url.'"><img src="https://external.example.org/trace.png">'];
+        $fields = ['title' => 'Procédure illustrée', 'position' => 1, 'body' => ArticleContent::BLOCKS
+            .'<img src="'.$url.'"><img src="https://external.example.org/trace.png"><img src="data:image/png;base64,AAAA">'];
         $this->post(route('knowledge.store'), $fields)->assertSessionHasErrors('body');
         $this->assertDatabaseCount('articles', 0);
         $this->actingAs($admin)->post(route('knowledge.store'), $fields + ['shared' => 1])->assertSessionHasNoErrors();
         $article = Article::firstOrFail();
+        $this->assertStringContainsString($url, $article->body);
+        $this->assertStringNotContainsString('base64', $article->body);
         $this->actingAs($reader)->get(route('knowledge.show', $article))->assertSee($url, false)->assertDontSee('external.example.org');
         $this->get($url)->assertOk();
         $this->actingAs($admin)->patch(route('knowledge.archive', $article), ['version' => 1])->assertRedirect();
         $this->actingAs($reader)->get($url)->assertNotFound();
+    }
+
+    public function test_image_dimensions_survive_preview_draft_publication_and_reopening(): void
+    {
+        Storage::fake('local');
+        $image = $this->actingAs($this->admin())->post(route('knowledge.images.store'), [
+            'image' => UploadedFile::fake()->image('capture.png', 800, 600),
+        ])->assertCreated()->json('url');
+        $body = ArticleContent::BLOCKS.'<img src="'.$image.'" width="320" height="180" style="position:fixed">';
+        $size = 'width="320" height="180" style="aspect-ratio:320 / 180"';
+        $this->post(route('knowledge.preview'), ['body' => $body])->assertOk()
+            ->assertSee($size, false)->assertDontSee('position:fixed');
+
+        $fields = ['title' => 'Capture', 'shared' => 1, 'body' => $body];
+        $draft = $this->postJson(route('knowledge.store'), ['intent' => 'draft'] + $fields)->assertOk()->json();
+        $this->get($draft['url'])->assertOk()->assertSee($size, false);
+        $this->post(route('knowledge.store'), [
+            'intent' => 'publish', 'draft_id' => $draft['id'], 'draft_version' => $draft['version'],
+        ] + $fields)->assertSessionHasNoErrors();
+        $article = Article::firstOrFail();
+        $this->get(route('knowledge.show', $article))->assertOk()->assertSee($size, false);
+        $this->get(route('knowledge.edit', $article))->assertOk()->assertSee($size, false);
+        $this->get($image)->assertOk();
+
+        $this->put(route('knowledge.update', $article), [
+            'version' => 1, 'title' => 'Capture', 'body' => ArticleContent::BLOCKS.'<img src="'.$image.'">',
+        ])->assertSessionHasNoErrors();
+        $this->assertStringNotContainsString('width=', $article->refresh()->body);
+        $this->assertStringContainsString($image, $article->body);
+    }
+
+    public function test_invalid_image_dimensions_and_inline_styles_are_discarded(): void
+    {
+        $url = route('knowledge.images.show', ['image' => fake()->uuid()], false);
+        $html = '<img src="'.$url.'" width="0" height="30"><img src="'.$url.'" width="4097" height="60">'
+            .'<img src="'.$url.'" width="100" height="25px" style="position:absolute">';
+        $clean = ArticleContent::render(ArticleContent::BLOCKS.$html);
+        $this->assertSame(str_repeat('<img src="'.$url.'" alt="" referrerpolicy="no-referrer">', 3), $clean);
+    }
+
+    public function test_removing_the_only_image_keeps_the_draft_empty_and_removes_it_on_publication(): void
+    {
+        Storage::fake('local');
+        $image = $this->actingAs($this->admin())->post(route('knowledge.images.store'), [
+            'image' => UploadedFile::fake()->image('capture.png', 40, 25),
+        ])->assertCreated()->json('url');
+        $title = 'Configuration de la messagerie';
+        $this->post(route('knowledge.store'), [
+            'title' => $title, 'shared' => 1, 'body' => ArticleContent::BLOCKS.'<img src="'.$image.'">',
+        ])->assertSessionHasNoErrors();
+        $article = Article::firstOrFail();
+        $url = route('knowledge.update', $article);
+        $fields = ['title' => $title, 'version' => 1, 'body' => ''];
+        $draft = $this->putJson($url, ['intent' => 'draft'] + $fields)->assertOk()->json();
+
+        $this->get($draft['url'])->assertOk()->assertDontSee($image, false);
+        $this->get(route('knowledge.show', $article))->assertOk()->assertSee($image, false);
+        $this->get($image)->assertOk();
+        $this->put($url, [
+            'intent' => 'publish', 'draft_id' => $draft['id'], 'draft_version' => $draft['version'],
+        ] + $fields)->assertSessionHasNoErrors();
+        $this->assertNull($article->refresh()->body);
+        $this->get(route('knowledge.show', $article))->assertOk()->assertSeeText($title)->assertDontSee($image, false);
+        $this->get(route('knowledge.edit', $article))->assertOk()->assertDontSee($image, false);
+        $this->get($image)->assertNotFound();
     }
 
     public function test_private_images_are_not_available_to_another_user_and_svg_is_rejected(): void
@@ -384,6 +544,7 @@ class ArticleControllerTest extends TestCase
         $this->get(route('knowledge.show', $child))->assertOk();
         $this->actingAs($reader)->get(route('knowledge.show', $child))->assertOk()->assertSeeText('Dossier réservé')
             ->assertSee('title="Groupes : Direction, Support &amp; réseau"', false)
+            ->assertSee('title="Hérité de Dossier réservé · Groupes : Direction, Support &amp; réseau"', false)
             ->assertDontSee('Lecture réservée à certains groupes');
         $this->get(route('applications.index'))->assertSeeText('Procédure réservée');
         $this->get($image)->assertOk();
@@ -396,6 +557,82 @@ class ArticleControllerTest extends TestCase
         $this->get($image)->assertNotFound();
         $this->actingAs($admin)->patchJson(route('knowledge.reorder', $child), ['placement' => 'root'])->assertNoContent();
         $this->actingAs($outsider)->get(route('knowledge.show', $child))->assertOk();
+    }
+
+    public function test_publishing_an_independent_branch_exposes_only_that_branch_until_inheritance_is_restored(): void
+    {
+        $admin = $this->admin();
+        $reader = User::factory()->create();
+        $group = Group::factory()->create(['knowledge_only' => true, 'name' => 'Équipe technique']);
+        $parent = Article::factory()->create(['shared' => true, 'title' => 'Dossier confidentiel']);
+        $parent->groups()->attach($group);
+        $child = Article::factory()->create(['shared' => true, 'parent_id' => $parent->id, 'title' => 'Incidents']);
+        $sibling = Article::factory()->create(['shared' => true, 'parent_id' => $parent->id, 'title' => 'Notes internes']);
+        $leaf = Article::factory()->create(['shared' => true, 'parent_id' => $child->id]);
+        $url = route('knowledge.update', $child);
+        $fields = ['title' => 'Incidents', 'parent_id' => $parent->id, 'version' => 1, 'audience' => 'all'];
+
+        $this->actingAs($reader)->putJson($url, ['ignore_parent_groups' => 1] + $fields)->assertForbidden();
+        $draft = $this->actingAs($admin)->putJson($url, ['intent' => 'draft', 'ignore_parent_groups' => 1] + $fields)->assertOk()->json();
+        $this->get($draft['url'])->assertOk()->assertSee('name="ignore_parent_groups" value="1" checked', false);
+        $this->actingAs($reader)->get(route('knowledge.show', $child))->assertNotFound();
+
+        $this->actingAs($admin)->put($url, ['intent' => 'publish', 'draft_id' => $draft['id'], 'draft_version' => 1] + $fields)->assertRedirect();
+        $this->get(route('knowledge.show', $child))->assertOk()->assertSee('Accessible à tous les collaborateurs');
+        $this->actingAs($reader)->get(route('knowledge.show', $leaf))->assertOk()
+            ->assertSee('data-node="'.$child->id.'"', false)->assertSeeText('Incidents')
+            ->assertDontSee('Dossier confidentiel')->assertDontSee('Notes internes')->assertDontSee('Équipe technique');
+        $this->get(route('knowledge.show', $parent))->assertNotFound();
+        $this->get(route('knowledge.show', $sibling))->assertNotFound();
+
+        $this->actingAs($admin)->put($url, ['title' => 'Incidents', 'ignore_parent_groups' => 0, 'version' => 2])->assertRedirect();
+        $this->assertSame($parent->id, $child->refresh()->parent_id);
+        $this->actingAs($reader)->get(route('knowledge.show', $child))->assertNotFound();
+        $this->get(route('knowledge.show', $leaf))->assertNotFound();
+    }
+
+    public function test_an_independent_group_replaces_ancestor_restrictions_and_is_inherited_by_descendants(): void
+    {
+        $parentGroup = Group::factory()->create(['knowledge_only' => true, 'name' => 'Direction']);
+        $childGroup = Group::factory()->create(['knowledge_only' => true, 'name' => 'Support']);
+        [$manager, $technician] = User::factory()->count(2)->create();
+        $parentGroup->users()->attach($manager);
+        $childGroup->users()->attach($technician);
+        $parent = Article::factory()->create(['shared' => true, 'title' => 'Dossier réservé']);
+        $parent->groups()->attach($parentGroup);
+        $folder = Article::factory()->create(['shared' => true, 'parent_id' => $parent->id]);
+
+        $this->actingAs($this->admin())->post(route('knowledge.store'), [
+            'title' => 'Incidents', 'shared' => 1, 'parent_id' => $folder->id, 'ignore_parent_groups' => 1,
+            'audience' => 'groups', 'groups' => [$childGroup->id],
+        ])->assertSessionHasNoErrors();
+        $child = Article::where('parent_id', $folder->id)->firstOrFail();
+        $leaf = Article::factory()->create(['shared' => true, 'parent_id' => $child->id]);
+
+        $this->actingAs($manager)->get(route('knowledge.show', $child))->assertNotFound();
+        $this->actingAs($technician)->get(route('knowledge.show', $leaf))->assertOk()
+            ->assertSee('title="Groupes : Support"', false)
+            ->assertSee('title="Hérité de Incidents · Groupes : Support"', false)
+            ->assertDontSee('Dossier réservé')->assertDontSee('Groupes : Direction');
+        $this->get(route('knowledge.show', $folder))->assertNotFound();
+    }
+
+    public function test_moving_a_branch_to_the_root_resets_its_exception_before_moving_it_back(): void
+    {
+        $group = Group::factory()->create(['knowledge_only' => true]);
+        $parent = Article::factory()->create(['shared' => true]);
+        $parent->groups()->attach($group);
+        $article = Article::factory()->create(['shared' => true, 'parent_id' => $parent->id, 'ignore_parent_groups' => true]);
+        $url = route('knowledge.reorder', $article);
+        $this->actingAs($this->admin())->putJson(route('knowledge.update', $article), [
+            'intent' => 'draft', 'version' => 1, 'title' => 'Révision',
+        ])->assertOk();
+
+        $this->patchJson($url, ['placement' => 'root'])->assertNoContent();
+        $this->assertFalse($article->refresh()->ignore_parent_groups);
+        $this->assertDatabaseHas('article_drafts', ['article_id' => $article->id, 'parent_id' => null, 'ignore_parent_groups' => false]);
+        $this->patchJson($url, ['placement' => 'inside', 'target_id' => $parent->id])->assertNoContent();
+        $this->actingAs(User::factory()->create())->get(route('knowledge.show', $article))->assertNotFound();
     }
 
     public function test_draft_readers_are_applied_only_on_publication_and_preserved_on_later_edits(): void
@@ -428,6 +665,7 @@ class ArticleControllerTest extends TestCase
         $this->post($url, ['groups' => [Group::factory()->create()->id]] + $fields)->assertSessionHasErrors('groups.0');
         $group = Group::factory()->create(['knowledge_only' => true]);
         $this->post($url, ['groups' => [$group->id], 'shared' => 0] + $fields)->assertSessionHasErrors('groups');
+        $this->post($url, ['title' => 'Note privée', 'ignore_parent_groups' => 1])->assertSessionHasErrors('ignore_parent_groups');
         $this->assertDatabaseCount('articles', 0);
     }
 }

@@ -1,4 +1,4 @@
-export function draftSaving(form, uploading) {
+export function draftSaving(form, uploading, syncBody) {
     const space = document.getElementById('space');
     const status = document.getElementById('draft-status');
     const draftButton = document.getElementById('save-draft');
@@ -28,7 +28,7 @@ export function draftSaving(form, uploading) {
         timer = setTimeout(saveDraft, 1800);
     }
 
-    function showDraft(data, name) {
+    function showDraft(data, name, menuTitle) {
         draftId.value = data.id;
         form.elements.draft_version.value = data.version;
         discardForm.elements.version.value = data.version;
@@ -47,7 +47,8 @@ export function draftSaving(form, uploading) {
             document.querySelector('#article-tree [aria-current]')?.removeAttribute('aria-current');
             link.setAttribute('aria-current', 'page');
         }
-        link.querySelector('span').textContent = name;
+        link.title = name;
+        link.querySelector('span').textContent = menuTitle || name;
         drafts.querySelector('h2').after(link);
     }
 
@@ -58,6 +59,7 @@ export function draftSaving(form, uploading) {
             return;
         }
         clearTimeout(timer);
+        if (!syncBody()) return;
         const fields = new FormData(form);
         fields.set('intent', 'draft');
         fields.set('title', title.value.trim() || 'Sans titre');
@@ -75,7 +77,7 @@ export function draftSaving(form, uploading) {
                 dirty = true;
                 return;
             }
-            showDraft(data, fields.get('title'));
+            showDraft(data, fields.get('title'), fields.get('menu_title')?.trim());
             if (dirty) changed();
             else status.textContent = 'Brouillon enregistré';
         } catch {
@@ -93,13 +95,15 @@ export function draftSaving(form, uploading) {
         } else if (shared() && event.submitter !== publish) {
             event.preventDefault();
             saveDraft();
+        } else if (!syncBody()) {
+            event.preventDefault();
         } else {
             leaving = true;
             clearTimeout(timer);
         }
     }
 
-    document.getElementById('article-options').addEventListener('change', changed);
+    document.getElementById('article-options').addEventListener('input', changed);
     discardForm.addEventListener('submit', event => {
         if (event.defaultPrevented) return;
         leaving = true;

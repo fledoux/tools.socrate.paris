@@ -18,7 +18,7 @@ class Article extends Model
 
     protected function casts(): array
     {
-        return ['shared' => 'boolean', 'archived' => 'boolean'];
+        return ['shared' => 'boolean', 'archived' => 'boolean', 'ignore_parent_groups' => 'boolean'];
     }
 
     public static function available(): bool
@@ -44,15 +44,16 @@ class Article extends Model
     private static function readableBranchIds(User $user): array
     {
         $memberships = DB::table('group_user')->where('user_id', $user->id)->select('group_id');
-        $parents = self::query()->where('shared', true)->where('archived', false)
+        $articles = self::query()->where('shared', true)->where('archived', false)
             ->where(function (Builder $query) use ($memberships): void {
                 $query->whereNotIn('id', DB::table('article_group')->select('article_id'))
                     ->orWhereIn('id', DB::table('article_group')->whereIn('group_id', $memberships)->select('article_id'));
-            })->pluck('parent_id', 'id');
+            })->get(['id', 'parent_id', 'ignore_parent_groups']);
 
         $children = [];
-        foreach ($parents as $id => $parentId) {
-            $children[$parentId ?? 0][] = $id;
+        foreach ($articles as $article) {
+            $parentId = $article->ignore_parent_groups ? null : $article->parent_id;
+            $children[$parentId ?? 0][] = $article->id;
         }
 
         $visible = $children[0] ?? [];

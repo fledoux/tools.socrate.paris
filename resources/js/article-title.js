@@ -34,13 +34,11 @@ export const ArticleTitle = Node.create({
     },
 });
 
-export function updateFields(editor, title, field, prefix) {
+export function articleBody(editor, prefix) {
     const doc = editor.state.doc;
-    title.value = doc.firstChild.textContent.trim() || 'Sans titre';
-    document.getElementById('current-title').textContent = title.value;
     const body = doc.content.cut(doc.firstChild.nodeSize);
     const empty = body.childCount === 1 && body.firstChild.type.name === 'paragraph' && !body.firstChild.content.size;
-    field.value = empty ? '' : prefix + getHTMLFromFragment(body, editor.schema);
+    return empty ? '' : prefix + getHTMLFromFragment(body, editor.schema);
 }
 
 export function focusBody(editor) {

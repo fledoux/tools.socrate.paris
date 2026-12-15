@@ -56,8 +56,10 @@ class ArticleDrafts
     {
         $data = [
             'title' => $entry->title,
+            'menu_title' => $entry->menu_title,
             'body' => $entry->body,
             'parent_id' => $entry->parent_id,
+            'ignore_parent_groups' => $entry->ignore_parent_groups,
             'applications' => json_encode(array_values($applications), JSON_THROW_ON_ERROR),
             'updated_at' => now(),
             'version' => ($draft?->version ?? 0) + 1,

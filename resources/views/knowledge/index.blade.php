@@ -10,11 +10,11 @@
     @include('partials.bootstrap')
     @include('partials.font-awesome')
     <style>
-        .workspace { display:grid; grid-template-columns: 19rem minmax(0,1fr); min-height:calc(100vh - 8.5rem) }
+        .workspace { display:grid; grid-template-columns: clamp(19rem,22vw,23rem) minmax(0,1fr); min-height:calc(100vh - 8.5rem) }
         .library { background:var(--bs-tertiary-bg); max-height:100vh; overflow:auto; position:sticky; top:0 }
         .tree-link { color:var(--bs-secondary-color); font-size:.94rem }
         .tree-link:hover { background:var(--bs-secondary-bg); color:var(--bs-body-color) }
-        .tree-link[aria-current] { color:var(--bs-emphasis-color); background:var(--bs-primary-bg-subtle); font-weight:600 }
+        .tree-link[aria-current] { color:var(--bs-emphasis-color); background:var(--bs-primary-bg-subtle) }
         .tree-add, .tree-grip { opacity:0 }
         li > div:is(:hover,:focus-within) > :is(.tree-add,.tree-grip) { opacity:1 }
         @media (hover:none) { .tree-add, .tree-grip { opacity:1 } }
@@ -33,16 +33,52 @@
         .branch[aria-expanded=true] i { transform:rotate(90deg) }
         .paper { max-width:66rem; margin:8px auto; overflow-wrap:anywhere }
         .prose { line-height:1.7; overflow-x:auto }
-        .prose :is(h1,h2,h3,h4) { font-weight:650; margin:1.4em 0 .6em }
-        .prose h1 { font-size:1.7rem }
-        .prose h2 { font-size:1.4rem }
-        .prose h3 { font-size:1.2rem }
+        .prose p { line-height:1.5 }
+        .prose p:has(+ p) { margin-bottom:.375rem }
+        .prose p:empty:not(:last-child) { min-height:1lh }
+        .prose :is(h1,h2,h3,h4,h5,h6) {
+            margin:1.2em 0 .5em; line-height:1.3; font-weight:650; color:var(--bs-emphasis-color)
+        }
+        .prose h1 { font-size:clamp(1.5rem,1.25rem + .5vw,1.75rem); letter-spacing:-.02em }
+        .prose h1:first-child { margin:0 0 1.25rem }
+        .prose h2 { font-size:1.3125rem }
+        .prose h3 { font-size:1.125rem }
+        .prose h4 { font-size:1rem }
+        .prose h5 { font-size:.9375rem }
+        .prose h6 { font-size:.875rem }
         .prose table { width:100%; margin-bottom:1.5rem }
         .prose :is(th,td) { border:1px solid var(--bs-border-color); padding:.75rem; vertical-align:top }
         .prose :is(th,td) p:last-child { margin-bottom:0 }
-        .prose img { max-width:100%; height:auto }
+        .prose img {
+            max-width:100%; height:auto; border-radius:var(--bs-border-radius);
+            outline:1px solid var(--bs-border-color); outline-offset:-1px
+        }
         .prose blockquote { border-left:3px solid var(--bs-info); padding-left:1rem }
-        .prose pre { background:var(--bs-tertiary-bg); padding:1rem }
+        .prose pre {
+            background:var(--bs-tertiary-bg); color:var(--bs-body-color); border:1px solid var(--bs-border-color);
+            border-radius:var(--bs-border-radius-lg); padding:.85rem 1rem; line-height:1.55; tab-size:4; overflow-x:auto
+        }
+        .prose pre code { color:inherit; font-size:inherit; white-space:pre; overflow-wrap:normal; word-break:normal }
+        .prose li > pre { margin-block:.4rem }
+        @supports selector(li:has(> pre:first-child)) {
+            .prose li:has(> pre:first-child) { list-style-type:none }
+            .prose li > pre:first-child {
+                display:flex; align-items:baseline; gap:.75rem; margin-inline-start:-2rem
+            }
+            .prose li > pre:first-child::before {
+                content:"•"; flex:none; min-width:2ch; text-align:end; color:var(--bs-secondary-color); user-select:none
+            }
+            .prose ol > li > pre:first-child::before { content:counter(list-item) "." }
+            .prose li > pre:first-child > code { flex:1; min-width:0; overflow-x:auto }
+        }
+        .prose :not(pre) > code {
+            padding:.1em .3em; border-radius:.25rem; background:var(--bs-tertiary-bg); color:var(--bs-code-color)
+        }
+        .prose span[data-color] { color:var(--article-color) }
+        @supports (color:oklch(from red l c h)) {
+            .prose span[data-color] { color:oklch(from var(--article-color) min(l,.57) c h) }
+            [data-bs-theme="dark"] .prose span[data-color] { color:oklch(from var(--article-color) max(l,.72) c h) }
+        }
         @media(max-width: 820px) {
             .workspace { display:block }
             .library { position:static; max-height:40vh }
@@ -82,9 +118,9 @@
             <section id="drafts" class="mt-3" @if ($drafts->isEmpty()) hidden @endif>
                 <h2 class="small text-body-secondary mb-1">Mes brouillons</h2>
                 @foreach ($drafts as $item)
-                    <a class="tree-link d-flex align-items-center gap-2 py-1 px-2 rounded text-decoration-none" data-draft="{{ $item->id }}"
+                    <a class="tree-link d-flex align-items-center gap-2 py-1 px-2 rounded text-decoration-none" data-draft="{{ $item->id }}" title="{{ $item->title }}"
                        @if ($draft?->id === $item->id) aria-current="page" @endif href="{{ \App\Services\ArticleDrafts::editorUrl($item) }}">
-                        <i class="far fa-pen-to-square" aria-hidden="true"></i><span class="text-truncate">{{ $item->title }}</span>
+                        <i class="far fa-pen-to-square" aria-hidden="true"></i><span class="text-truncate">{{ $item->menu_title ?? $item->title }}</span>
                     </a>
                 @endforeach
             </section>
@@ -100,8 +136,8 @@
                     </a>
                 @endif
             </div>
-            @php($roots = $nodes->whereNull('parent_id')->where('shared', $shared))
-            @include('knowledge.tree', ['nodes'=>$roots,'level'=>0])
+            @php($roots = $byParent->get(0, collect())->where('shared', $shared))
+            @include('knowledge.tree', ['nodes'=>$roots,'level'=>0,'inheritedLocks'=>[]])
         @endforeach
         </div>
     </aside>
@@ -132,14 +168,14 @@
                             <button type="button" class="dropdown-item rounded" data-command="link" title="Ctrl ou Cmd + K"><i class="far fa-link me-2" aria-hidden="true"></i>Lien</button>
                             <button type="button" class="dropdown-item rounded" data-command="image"><i class="far fa-image me-2" aria-hidden="true"></i>Image</button>
                             <button type="button" class="dropdown-item rounded" data-command="table"><i class="far fa-table me-2" aria-hidden="true"></i>Tableau</button>
+                            <button type="button" class="dropdown-item rounded" data-command="insertCodeBlock"><i class="far fa-square-code me-2" aria-hidden="true"></i>Bloc de code</button>
                         </div>
                     </details>
                 </div>
                 <button type="button" class="btn btn-sm text-body-secondary" id="options-toggle" aria-controls="article-options"
-                        aria-expanded="{{ $errors->any() ? 'true' : 'false' }}" title="Options de l’article">
+                        aria-expanded="{{ $errors->any() ? 'true' : 'false' }}" title="Préférences de l’article">
                     <i class="far fa-gear" aria-hidden="true"></i>
-                    <span class="visually-hidden">Options de l’article</span>
-                    <span id="space-label" class="ms-1"></span>
+                    <span class="ms-1">Préférences</span>
                 </button>
                 <div class="d-flex flex-wrap gap-2 align-items-center" id="article-actions">
                     <a class="small link-secondary me-1" href="{{ $article ? route('knowledge.show',$article) : route('knowledge.index') }}">Annuler</a>
@@ -170,9 +206,10 @@
                 @include('knowledge.editor')
             @elseif ($article)
                 <article>
-                    <div class="small text-body-secondary mb-2">{{ $article->shared ? 'Espace de travail' : 'Privée' }}</div>
-                    <h1 class="fw-bold mb-4">{{ $article->title }}</h1>
-                    <div class="prose">{!! $article::renderBody($article->body) !!}</div>
+                    <div class="prose">
+                        <h1>{{ $article->title }}</h1>
+                        {!! $article::renderBody($article->body) !!}
+                    </div>
                     @if ($applications->isNotEmpty())
                         <h2 class="h6 border-top pt-3 mt-4">Applications liées</h2>
                         @foreach ($applications as $app)
@@ -181,10 +218,19 @@
                     @endif
                 </article>
                 @if ($byParent->has($article->id))
-                    <h2 class="h5 mt-4">Sous-articles</h2>
-                    @foreach ($byParent[$article->id] as $child)
-                        <a class="d-block py-1" href="{{ route('knowledge.show',$child) }}">{{ $child->title }}</a>
-                    @endforeach
+                    <section class="card bg-body-tertiary mt-4" aria-labelledby="subarticles-title">
+                        <div class="card-body">
+                            <h2 class="card-title h5" id="subarticles-title">Sous-articles</h2>
+                            <ul class="list-unstyled d-grid gap-2 mb-0">
+                                @foreach ($byParent[$article->id] as $child)
+                                    <li class="d-flex gap-2">
+                                        <span class="text-body-secondary" aria-hidden="true">–</span>
+                                        <a href="{{ route('knowledge.show',$child) }}">{{ $child->title }}</a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </section>
                 @endif
             @elseif (request()->routeIs('knowledge.settings'))
                 <h1 class="h2">Configuration</h1>

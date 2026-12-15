@@ -103,7 +103,14 @@ class ArticleContent
             if ($tag === 'img') {
                 $src = $node->getAttribute('src') ?? '';
                 if (ArticleImages::isLocal($src)) {
-                    $html .= '<img src="'.e($src).'" alt="'.e($node->getAttribute('alt') ?? '').'" referrerpolicy="no-referrer">';
+                    $width = $node->getAttribute('width') ?? '';
+                    $height = $node->getAttribute('height') ?? '';
+                    $size = '';
+                    if (ctype_digit($width) && ctype_digit($height)
+                        && $width > 0 && $width <= 4096 && $height > 0 && $height <= 4096) {
+                        $size = sprintf(' width="%d" height="%d" style="aspect-ratio:%d / %d"', $width, $height, $width, $height);
+                    }
+                    $html .= '<img src="'.e($src).'" alt="'.e($node->getAttribute('alt') ?? '').'"'.$size.' referrerpolicy="no-referrer">';
                 }
 
                 continue;
@@ -115,6 +122,12 @@ class ArticleContent
                 continue;
             }
             $attributes = '';
+            if ($tag === 'span') {
+                $color = $node->getAttribute('data-color') ?? '';
+                if (preg_match('/^#[a-f0-9]{6}$/iD', $color)) {
+                    $attributes = ' data-color="'.$color.'" style="--article-color:'.$color.'"';
+                }
+            }
             if ($tag === 'a') {
                 $href = trim($node->getAttribute('href') ?? '');
                 if (! self::validLink($href)) {

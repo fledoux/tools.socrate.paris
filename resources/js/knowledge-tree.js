@@ -43,7 +43,10 @@ async function refreshTree(id, keyboard) {
         const previous = editor.elements.original_parent_id;
         if (previous && editor.dataset.article === id) {
             const parent = moved.parentElement.closest('[data-node]')?.dataset.node || '';
-            if (editor.elements.parent_id.value === previous.value) editor.elements.parent_id.value = parent;
+            if (editor.elements.parent_id.value === previous.value) {
+                editor.elements.parent_id.value = parent;
+                editor.elements.parent_id.dispatchEvent(new Event('change'));
+            }
             previous.value = parent;
         }
         const breadcrumb = page.querySelector('nav[aria-label="Fil d’Ariane"]');
@@ -58,10 +61,14 @@ async function refreshTree(id, keyboard) {
 
 async function move(node, target, placement, keyboard = false) {
     if (moving || !target || node.contains(target)) return;
-    const restrictedParent = node.parentElement.closest('[data-restricted]');
     const destination = placement === 'inside' ? target : target.parentElement;
-    if (restrictedParent && !restrictedParent.contains(destination)
-        && !confirm('En quittant ce dossier, l’article et ses sous-articles perdront les restrictions héritées de ce dossier. Confirmer le déplacement ?')) return;
+    if (!node.hasAttribute('data-independent')) {
+        const previous = node.parentElement.closest('[data-restricted], [data-independent]');
+        const keepsRestriction = previous?.contains(destination)
+            && previous.closest('[data-independent]') === destination.closest('[data-independent]');
+        if (previous?.hasAttribute('data-restricted') && !keepsRestriction
+            && !confirm('Ce déplacement peut élargir l’accès à l’article et à ses sous-articles. Confirmer le déplacement ?')) return;
+    }
     moving = true;
     message('Déplacement…');
     try {

@@ -59,7 +59,7 @@
                                 </h3>
                                 @if ($app->forced_favorite)
                                     <span class="text-body-secondary p-1" title="Épinglé par l’administration">
-                                        <i class="far fa-thumbtack" aria-hidden="true"></i>
+                                        <i class="far fa-lock" aria-hidden="true"></i>
                                         <span class="visually-hidden">Épinglé par l’administration</span>
                                     </span>
                                 @else

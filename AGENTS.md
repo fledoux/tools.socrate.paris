@@ -1,3 +1,7 @@
+# Périmètre du projet
+
+Toutes les lectures, recherches, commandes et modifications liées au travail doivent rester dans la racine du projet actif. N’accédez à aucun autre projet et ne lancez aucune recherche depuis un dossier parent qui couvre plusieurs projets. Cette règle est absolue. Si une tâche nécessite un accès hors périmètre, signalez la limite et restez dans le projet. Ne demandez aucune exception.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 

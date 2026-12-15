@@ -25,7 +25,7 @@ class GmailSignatureController extends Controller
     {
         $this->persistProfile($request, $this->validatedProfile($request, array_keys($this->templates())));
 
-        return response()->json(['message' => 'Profil enregistré.']);
+        return response()->json(['message' => 'Votre profil a été enregistré.']);
     }
 
     public function preview(Request $request): JsonResponse
@@ -48,7 +48,7 @@ class GmailSignatureController extends Controller
         } catch (Throwable $exception) {
             Log::warning('Échec de l’écriture de la signature Gmail.', ['exception_type' => $exception::class]);
 
-            return response()->json(['message' => 'Impossible de confirmer l’écriture de la signature dans Gmail. Vérifie la configuration Workspace et le compte ciblé.'], 502);
+            return response()->json(['message' => 'L’installation de votre signature dans Gmail n’a pas pu être confirmée. Si le problème persiste, contactez votre service informatique.'], 502);
         }
 
         try {
@@ -61,8 +61,8 @@ class GmailSignatureController extends Controller
         $result = [
             'verified' => $verified,
             'message' => $verified
-                ? 'Signature déployée et vérifiée dans Gmail.'
-                : 'Gmail a accepté la mise à jour, mais la relecture n’a pas confirmé la signature.',
+                ? 'Votre signature a été installée et vérifiée dans Gmail.'
+                : 'Gmail a accepté la mise à jour. La vérification de votre signature n’a pas abouti.',
         ];
 
         if ($verified) {
@@ -70,16 +70,16 @@ class GmailSignatureController extends Controller
                 $updated = $directory->update($email, $data);
                 $result['directory_updated'] = $updated;
                 $result['message'] .= $updated
-                    ? ' Fiche Google Workspace mise à jour.'
-                    : ' Aucun champ renseigné pour l’annuaire.';
+                    ? ' Votre fiche dans l’annuaire a été mise à jour.'
+                    : ' Aucune information à mettre à jour dans l’annuaire.';
             } catch (Throwable $exception) {
                 Log::warning('Échec de la mise à jour de l’annuaire Google Workspace.', ['exception_type' => $exception::class, 'code' => $exception->getCode()]);
                 $result['directory_updated'] = false;
-                $result['message'] .= ' La mise à jour de l’annuaire n’a pas pu être confirmée. Vérifie l’autorisation Directory API et le compte administrateur délégué.';
+                $result['message'] .= ' La mise à jour de votre fiche dans l’annuaire n’a pas pu être confirmée. Si le problème persiste, contactez votre service informatique.';
             }
         } else {
             $result['directory_updated'] = false;
-            $result['message'] .= ' La fiche de l’annuaire n’a pas été modifiée.';
+            $result['message'] .= ' Votre fiche dans l’annuaire n’a pas été modifiée.';
         }
 
         return response()->json($result);
@@ -104,7 +104,7 @@ class GmailSignatureController extends Controller
         ])->render());
 
         if ($html === '') {
-            throw ValidationException::withMessages(['template' => 'Le gabarit ne produit aucun HTML. Vérifie son contenu et les champs renseignés.']);
+            throw ValidationException::withMessages(['template' => 'Le modèle sélectionné n’a pas permis de générer la signature. Vérifiez vos informations ou choisissez un autre modèle.']);
         }
 
         return [$html, $data];
@@ -117,13 +117,29 @@ class GmailSignatureController extends Controller
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
             'role' => ['required', 'string', 'max:150'],
-            'phone' => ['required', 'string', 'regex:/\A\+33 [1-9]( [0-9]{2}){4}\z/'],
+            'phone' => [
+                'bail',
+                'required',
+                'string',
+                'regex:/\A\+33 [1-9]( [0-9]{2}){4}\z/',
+                function (string $attribute, string $value, \Closure $fail): void {
+                    $suffix = substr(str_replace(' ', '', $value), -8);
+                    if (in_array($suffix, config('gmail-signatures.blocked_phone_suffixes'), true)) {
+                        $fail(config('gmail-signatures.blocked_phone_message'));
+                    }
+                },
+                'phone:FR',
+            ],
             'address' => ['required', 'string', 'max:1000'],
         ], [
             'required' => 'Le champ :attribute est obligatoire.',
-            'phone.regex' => 'Le téléphone doit respecter le format +33 X XX XX XX XX.',
+            'string' => 'Saisissez du texte dans le champ :attribute.',
+            'max' => 'Le champ :attribute est limité à :max caractères.',
+            'template.in' => 'Sélectionnez un modèle de signature disponible.',
+            'phone.regex' => 'Saisissez votre numéro au format +33 X XX XX XX XX.',
+            'phone.phone' => 'Ce numéro ne correspond pas au plan de numérotation français.',
         ], [
-            'template' => 'gabarit',
+            'template' => 'modèle de signature',
             'first_name' => 'prénom',
             'last_name' => 'nom',
             'role' => 'fonction',

@@ -1,7 +1,7 @@
 <header class="bg-body border-bottom">
     <nav class="container py-3 d-flex align-items-center justify-content-between gap-3 flex-wrap" aria-label="Navigation principale">
         <a class="link-body-emphasis text-decoration-none fw-semibold fs-5" href="{{ route('dashboard') }}">
-            Outils Groupe Socrate
+            {{ config('app.name') }}<small class="text-body-secondary fw-lighter">{{ $navigationSuffix }}</small>
         </a>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             @unless (request()->routeIs('dashboard'))

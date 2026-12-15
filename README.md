@@ -7,6 +7,16 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Règles éditoriales du portail
+
+Appliquez ces règles à tous les textes visibles dans le portail, y compris les pages accessibles après connexion, les formulaires, les messages d’erreur, les notifications, les confirmations et les libellés d’accessibilité.
+
+- Vouvoyez systématiquement les utilisateurs. Adoptez un ton professionnel, institutionnel et naturel, avec des phrases courtes et un vocabulaire courant.
+- Écartez les formulations familières ou commerciales. Réservez les termes techniques aux fonctionnalités qui l’exigent.
+- Utilisez des boutons courts qui désignent une action, comme « Configurer ma signature » ou « Installer dans Gmail ». Reprenez le même libellé dans les consignes qui y renvoient.
+- Dans les messages d’erreur, indiquez ce qui s’est produit et, lorsque c’est possible, ce que l’utilisateur peut faire.
+- Respectez la typographie française, notamment les apostrophes, les guillemets et les espaces insécables.
+
 ## Composer et les API Google
 
 Le projet utilise Laravel 13 et `google/apiclient: ^2.20`. Le diagnostic ci-dessous a été réalisé avec PHP 8.5.13 et Composer 2.11.3.

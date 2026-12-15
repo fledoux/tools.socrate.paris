@@ -27,7 +27,7 @@ class GmailSignatureTest extends TestCase
         'first_name' => 'Jean',
         'last_name' => 'Dupont',
         'role' => 'Direction',
-        'phone' => '+33 6 00 00 00 00',
+        'phone' => '+33 6 42 00 57 81',
         'address' => '52 rue Montmartre - 75002 Paris',
     ];
 
@@ -107,7 +107,6 @@ class GmailSignatureTest extends TestCase
             'email' => 'autre@example.com',
             'first_name' => 'Jean',
             'template' => 'socrate',
-            'phone' => '+33 6 00 00 00 00',
         ] + self::PROFILE)->assertOk();
 
         $this->assertDatabaseHas('users', [
@@ -115,8 +114,42 @@ class GmailSignatureTest extends TestCase
             'email' => $user->email,
             'first_name' => 'Jean',
             'signature_template' => 'socrate',
-            'phone' => '+33 6 00 00 00 00',
+            'phone' => '+33 6 42 00 57 81',
         ]);
+    }
+
+    public function test_placeholder_phone_numbers_are_rejected_for_all_signature_actions(): void
+    {
+        $user = User::factory()->create(['phone' => self::PROFILE['phone']]);
+        $this->actingAs($user);
+        $this->mock(GmailSignature::class, fn (MockInterface $mock) => $mock->shouldNotReceive('deploy'));
+
+        foreach (['+33 7 00 00 00 00', '+33 6 12 34 56 78', '+33 1 98 76 54 32'] as $phone) {
+            foreach (['profile', 'preview', 'deploy'] as $action) {
+                $this->postJson(route('gmail-signatures.'.$action), ['phone' => $phone] + self::PROFILE)
+                    ->assertUnprocessable()
+                    ->assertJsonValidationErrors(['phone' => config('gmail-signatures.blocked_phone_message')]);
+            }
+        }
+
+        $this->assertSame(self::PROFILE['phone'], $user->refresh()->phone);
+    }
+
+    public function test_a_well_formatted_number_with_an_invalid_french_prefix_is_rejected(): void
+    {
+        $user = User::factory()->create(['phone' => self::PROFILE['phone']]);
+
+        $this->actingAs($user)->postJson(route('gmail-signatures.profile'), [
+            'phone' => '+33 7 00 12 34 56',
+        ] + self::PROFILE)->assertUnprocessable()->assertJsonValidationErrors([
+            'phone' => 'Ce numéro ne correspond pas au plan de numérotation français.',
+        ]);
+        $this->assertSame(self::PROFILE['phone'], $user->refresh()->phone);
+
+        $this->postJson(route('gmail-signatures.profile'), [
+            'phone' => '+33 1 43 50 17 26',
+        ] + self::PROFILE)->assertOk();
+        $this->assertSame('+33 1 43 50 17 26', $user->refresh()->phone);
     }
 
     public function test_deployment_uses_the_connected_email_and_verifies_the_html_returned_by_gmail(): void
@@ -175,7 +208,7 @@ class GmailSignatureTest extends TestCase
             'template' => 'socrate',
             'email' => $email,
             'first_name' => 'Jean-Pierre',
-            'phone' => '+33 6 12 34 56 78',
+            'phone' => '+33 6 48 32 59 74',
         ] + self::PROFILE)->assertOk()->assertJsonPath('directory_updated', true);
 
         $this->assertCount(2, $history);
@@ -188,7 +221,7 @@ class GmailSignatureTest extends TestCase
             'addresses' => [['type' => 'work', 'formatted' => '52 rue Montmartre - 75002 Paris']],
             'phones' => [
                 ['type' => 'home', 'value' => '0123456789'],
-                ['type' => 'work_mobile', 'value' => '+33 6 12 34 56 78', 'primary' => true],
+                ['type' => 'work_mobile', 'value' => '+33 6 48 32 59 74', 'primary' => true],
             ],
         ], json_decode((string) $request->getBody(), true, flags: JSON_THROW_ON_ERROR));
     }

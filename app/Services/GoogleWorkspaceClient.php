@@ -15,7 +15,7 @@ class GoogleWorkspaceClient
 
         if ($domain === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)
             || strcasecmp(substr(strrchr($email, '@'), 1), $domain) !== 0) {
-            throw new InvalidArgumentException('L’adresse doit appartenir au domaine Google Workspace configuré.');
+            throw new InvalidArgumentException('L’adresse doit correspondre à un compte Google professionnel autorisé.');
         }
     }
 

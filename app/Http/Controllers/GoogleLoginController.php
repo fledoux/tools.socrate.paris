@@ -21,7 +21,7 @@ class GoogleLoginController extends Controller
     {
         $client = $this->client();
         $domain = trim((string) config('services.google_workspace.domain'));
-        abort_if($domain === '', 503, 'Le domaine Google Workspace est à configurer.');
+        abort_if($domain === '', 503, 'La connexion est temporairement indisponible. Contactez votre service informatique.');
 
         $state = Str::random(64);
         $nonce = Str::random(64);
@@ -40,7 +40,7 @@ class GoogleLoginController extends Controller
 
         if (! is_array($challenge) || $challenge['expires'] < time() || ! is_string($state)
             || ! hash_equals($challenge['state'], $state) || ! is_string($code) || $code === '') {
-            return redirect()->route('login')->withErrors(['google' => 'Connexion Google annulée ou expirée. Réessaie.']);
+            return redirect()->route('login')->withErrors(['google' => 'La connexion a été annulée ou a expiré. Veuillez réessayer.']);
         }
 
         try {
@@ -58,14 +58,14 @@ class GoogleLoginController extends Controller
             || ! hash_equals($challenge['nonce'], (string) ($identity['nonce'] ?? ''))
             || ! is_string($identity['email'] ?? null) || ! is_string($identity['sub'] ?? null)
             || $identity['sub'] === '') {
-            return redirect()->route('login')->withErrors(['google' => 'Utilise un compte Google Workspace vérifié du domaine autorisé.']);
+            return redirect()->route('login')->withErrors(['google' => 'Connectez-vous avec un compte Google professionnel vérifié et autorisé à accéder au portail.']);
         }
 
         $email = Str::lower($identity['email']);
         try {
             $workspace->validateTarget($email);
         } catch (InvalidArgumentException) {
-            return redirect()->route('login')->withErrors(['google' => 'L’adresse principale doit appartenir au domaine Workspace autorisé.']);
+            return redirect()->route('login')->withErrors(['google' => 'Utilisez l’adresse principale de votre compte Google professionnel.']);
         }
 
         try {
@@ -78,11 +78,11 @@ class GoogleLoginController extends Controller
                 'password' => Str::random(64),
             ]));
         } catch (UniqueConstraintViolationException) {
-            return redirect()->route('login')->withErrors(['google' => 'Cette adresse est déjà liée à un autre compte Laravel.']);
+            return redirect()->route('login')->withErrors(['google' => 'Cette adresse est déjà associée à un autre compte sur le portail.']);
         }
 
         if (strcasecmp($user->email, $email) !== 0) {
-            return redirect()->route('login')->withErrors(['google' => 'L’adresse principale de ton compte Google a changé.']);
+            return redirect()->route('login')->withErrors(['google' => 'L’adresse principale de votre compte Google a changé.']);
         }
 
         Auth::login($user);
@@ -104,7 +104,7 @@ class GoogleLoginController extends Controller
     {
         $id = (string) config('services.google_workspace.oauth_client_id');
         $secret = (string) config('services.google_workspace.oauth_client_secret');
-        abort_if($id === '' || $secret === '', 503, 'Le client OAuth Google est à configurer.');
+        abort_if($id === '' || $secret === '', 503, 'La connexion est temporairement indisponible. Contactez votre service informatique.');
 
         $client = new Client;
         $client->setClientId($id);

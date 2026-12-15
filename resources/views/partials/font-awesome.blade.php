@@ -1,1 +1,2 @@
-<script src="https://kit.fontawesome.com/d03d83f178.js" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="{{ asset('assets/css/fontawesome.min.css') }}">
+<link rel="stylesheet" href="{{ asset('assets/css/regular.min.css') }}">

@@ -13,7 +13,7 @@ class GmailSignature
     public function deploy(string $email, string $html): string
     {
         if (trim($html) === '') {
-            throw new InvalidArgumentException('La signature HTML est vide.');
+            throw new InvalidArgumentException('La signature est vide.');
         }
 
         $saved = $this->gmailFor($email)->users_settings_sendAs->patch(

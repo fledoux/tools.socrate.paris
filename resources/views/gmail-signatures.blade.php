@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Signature Gmail</title>
+    <title>Signature Gmail · {{ config('app.name') }}</title>
     @include('partials.color-mode')
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
           integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
@@ -33,20 +33,24 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="role">Fonction <span class="text-danger" aria-hidden="true">*</span></label>
-                                <input class="form-control" id="role" name="role" autocomplete="organization-title" value="{{ $profile->role }}" required>
+                                <input class="form-control" id="role" name="role" autocomplete="organization-title"
+                                       aria-describedby="role-help" value="{{ $profile->role }}" required>
+                                <div id="role-help" class="alert alert-info py-2 px-3 mt-2 mb-0 small">
+                                    Renseignez l’intitulé officiel de votre fonction et conservez-le tel quel dans votre signature.
+                                </div>
                             </div>
                             <div class="col-sm-6">
                                 <label class="form-label" for="email">Adresse e-mail</label>
                                 <input type="email" class="form-control bg-body-secondary text-body-secondary"
                                        id="email" value="{{ $profile->email }}" aria-describedby="email-help" readonly>
-                                <div id="email-help" class="form-text">Adresse de ton compte Google Workspace.</div>
+                                <div id="email-help" class="form-text">Adresse associée à votre compte professionnel.</div>
                             </div>
                             <div class="col-sm-6">
                                 <label class="form-label" for="phone">Téléphone <span class="text-danger" aria-hidden="true">*</span></label>
                                 <input type="tel" class="form-control" id="phone" name="phone" autocomplete="tel"
                                        pattern="\+33 [1-9]( [0-9]{2}){4}" placeholder="+33 6 61 47 80 68"
-                                       aria-describedby="phone-help" value="{{ $profile->phone }}" required>
-                                <div id="phone-help" class="form-text">Format attendu : +33 X XX XX XX XX</div>
+                                       aria-describedby="phone-help" value="{{ $profile->phone ?: '+33' }}" required>
+                                <div id="phone-help" class="form-text">Saisissez les chiffres après +33. Les espaces s’ajoutent automatiquement.</div>
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="address">Adresse postale <span class="text-danger" aria-hidden="true">*</span></label>
@@ -54,15 +58,15 @@
                                        value="{{ str_replace(["\r\n", "\r", "\n"], ' ', $profile->address ?? '52 rue Montmartre - 75002 Paris') }}" required>
                             </div>
                             <div class="col-12">
-                                <label class="form-label" for="template">Gabarit <span class="text-danger" aria-hidden="true">*</span></label>
+                                <label class="form-label" for="template">Modèle de signature <span class="text-danger" aria-hidden="true">*</span></label>
                                 <select class="form-select" id="template" name="template" required>
-                                    <option value="">Choisir un gabarit</option>
+                                    <option value="">Sélectionnez un modèle</option>
                                     @foreach ($templates as $template)
                                         <option value="{{ $template }}" @selected($profile->signature_template === $template)>{{ str($template)->replace(['-', '_'], ' ')->headline() }}</option>
                                     @endforeach
                                 </select>
                                 @if ($templates === [])
-                                    <div class="form-text">Aucun gabarit disponible.</div>
+                                    <div class="form-text">Aucun modèle de signature n’est disponible.</div>
                                 @endif
                             </div>
                         </div>
@@ -77,22 +81,22 @@
                             <button class="btn btn-outline-primary" id="preview-button" type="submit">
                                 <i class="far fa-square-2 me-1" aria-hidden="true"></i>
                                 <span class="visually-hidden">Étape 2.</span>
-                                Prévisualiser
+                                Voir l’aperçu
                             </button>
                             <button class="btn btn-primary" id="deploy-button" type="button">
                                 <i class="far fa-square-3 me-1" aria-hidden="true"></i>
                                 <span class="visually-hidden">Étape 3.</span>
-                                Déployer dans Gmail
+                                Installer dans Gmail
                             </button>
                             <button class="btn btn-outline-secondary" id="copy-button" type="button" disabled><i class="far fa-copy me-1" aria-hidden="true"></i> Copier le HTML</button>
                         </div>
                         <p class="alert alert-info py-2 mt-3 mb-0">
-                            <strong>Copier le HTML</strong> sert à récupérer le code pour un autre usage.
-                            Pour installer ta signature directement dans Gmail, clique sur <strong>Déployer dans Gmail</strong>.
+                            Utilisez <strong>Copier le HTML</strong> pour réutiliser le code de votre signature.
+                            Pour appliquer votre signature à votre compte Gmail, sélectionnez <strong>Installer dans Gmail</strong>.
                         </p>
                         <div id="signature-status" class="mt-3 mb-0" role="status" hidden></div>
                         <iframe id="signature-preview" class="mt-3 w-100 rounded border bg-white"
-                                height="220" title="Prévisualisation de la signature" sandbox hidden></iframe>
+                                height="220" title="Aperçu de la signature" sandbox hidden></iframe>
                         <div id="signature-source" class="mt-3" hidden>
                             <label class="form-label" for="signature-html">Code HTML</label>
                             <textarea class="form-control font-monospace" id="signature-html" rows="6" readonly></textarea>
@@ -104,15 +108,15 @@
             <aside class="col-lg-4" aria-labelledby="signature-guide">
                 <div class="card border-0 shadow-sm">
                     <div class="card-body p-4">
-                        <h2 class="h5 mb-3" id="signature-guide">Comment utiliser ta signature</h2>
+                        <h2 class="h5 mb-3" id="signature-guide">Configurer votre signature Gmail</h2>
                         <ol class="ps-3 mb-3">
-                            <li class="mb-2">Renseigne tes coordonnées, choisis un gabarit et clique sur <strong>Prévisualiser</strong>.</li>
-                            <li class="mb-2">Si le rendu te convient, clique sur <strong>Déployer dans Gmail</strong> et attends la confirmation.</li>
-                            <li class="mb-2">Pour l’ajouter automatiquement, choisis ta signature par défaut dans
+                            <li class="mb-2">Renseignez vos coordonnées, choisissez un modèle et sélectionnez <strong>Voir l’aperçu</strong>.</li>
+                            <li class="mb-2">Si l’aperçu vous convient, sélectionnez <strong>Installer dans Gmail</strong> et attendez la confirmation.</li>
+                            <li class="mb-2">Pour ajouter automatiquement votre signature à vos messages, définissez-la comme signature par défaut dans
                                 <a href="https://mail.google.com/mail/#settings/general" target="_blank" rel="noopener noreferrer">Paramètres → Voir tous les paramètres → Général → Signature</a>,
-                                puis clique sur <strong>Enregistrer les modifications</strong>.
+                                puis sélectionnez <strong>Enregistrer les modifications</strong>.
                             </li>
-                            <li>Ouvre un <strong>nouveau message</strong> dans Gmail pour vérifier la signature. Si besoin, choisis-la via l’icône du stylo.</li>
+                            <li>Ouvrez un <strong>nouveau message</strong> dans Gmail pour vérifier votre signature. Si nécessaire, sélectionnez-la à l’aide de l’icône en forme de stylo.</li>
                         </ol>
                         <a class="btn btn-outline-primary d-inline-flex align-items-center gap-2" href="https://mail.google.com/">
                             <img src="https://ssl.gstatic.com/ui/v1/icons/mail/rfr/gmail.ico" width="18" height="18" alt="">
@@ -149,11 +153,98 @@
             copyButton.prop('disabled', true);
         });
 
+        const phone = document.getElementById('phone');
+        const phonePrefix = '+33';
+        const blockedPhoneSuffixes = new Set(@js(config('gmail-signatures.blocked_phone_suffixes')));
+        const blockedPhoneMessage = @js(config('gmail-signatures.blocked_phone_message'));
+        let lastFormattedPhone = formatFrenchPhone(phone.value) ?? phonePrefix;
+
+        function formatFrenchPhone(value) {
+            const suffix = value.slice(phonePrefix.length);
+            if (!value.startsWith(phonePrefix) || !/^[\d\s().-]*$/.test(suffix)) {
+                return null;
+            }
+
+            const national = suffix.replace(/\D/g, '');
+            if (national.length > 9 || national.startsWith('0')) {
+                return null;
+            }
+
+            const groups = national.slice(1).match(/\d{1,2}/g) ?? [];
+            return [phonePrefix, national[0], ...groups].filter(Boolean).join(' ');
+        }
+
+        function validatePhone() {
+            phone.setCustomValidity('');
+            if (phone.validity.valid && blockedPhoneSuffixes.has(phone.value.replaceAll(' ', '').slice(-8))) {
+                phone.setCustomValidity(blockedPhoneMessage);
+            }
+        }
+
+        function formatPhoneInput(event) {
+            const { value, selectionStart } = phone;
+            const formatted = value === '' ? phonePrefix : formatFrenchPhone(value);
+            const nextValue = formatted ?? lastFormattedPhone;
+
+            if (nextValue !== value) {
+                const originalCaret = selectionStart ?? value.length;
+                const digitsBeforeCaret = value.slice(0, originalCaret).replace(/\D/g, '').length;
+                const digitPositions = [...nextValue.matchAll(/\d/g)];
+                let caret = formatted === null
+                    ? Math.min(originalCaret, nextValue.length)
+                    : (digitPositions[digitsBeforeCaret - 1]?.index ?? phonePrefix.length - 1) + 1;
+
+                if (event?.inputType === 'deleteContentForward' && nextValue[caret] === ' ') {
+                    caret += 1;
+                }
+
+                phone.value = nextValue;
+                caret = Math.max(caret, phonePrefix.length);
+                phone.setSelectionRange(caret, caret);
+            }
+
+            lastFormattedPhone = nextValue;
+            validatePhone();
+        }
+
+        phone.addEventListener('beforeinput', (event) => {
+            const start = phone.selectionStart ?? phonePrefix.length;
+            const end = phone.selectionEnd ?? start;
+            const deleteAfterPrefix = start === phonePrefix.length && event.inputType === 'deleteContentForward';
+
+            if (end <= phonePrefix.length && event.inputType.startsWith('delete') && ! deleteAfterPrefix) {
+                event.preventDefault();
+                return;
+            }
+
+            if (start < phonePrefix.length) {
+                phone.setSelectionRange(phonePrefix.length, Math.max(phonePrefix.length, end));
+            }
+        });
+
+        phone.addEventListener('paste', (event) => {
+            const pasted = event.clipboardData?.getData('text').trim();
+            if (!pasted?.startsWith('+')) {
+                return;
+            }
+
+            event.preventDefault();
+            const formatted = formatFrenchPhone(pasted);
+            if (formatted !== null) {
+                phone.value = formatted;
+                phone.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        });
+
+        phone.addEventListener('input', formatPhoneInput);
+        phone.addEventListener('change', formatPhoneInput);
+        formatPhoneInput();
+
         function sendSignature(action) {
             const operations = {
                 profile: [form.attr('data-profile-url'), 'Enregistrement du profil…'],
-                preview: [form.attr('action'), 'Génération du HTML…'],
-                deploy: [form.attr('data-deploy-url'), 'Déploiement dans Gmail…']
+                preview: [form.attr('action'), 'Création de l’aperçu…'],
+                deploy: [form.attr('data-deploy-url'), 'Installation de la signature dans Gmail…']
             };
             const [url, pending] = operations[action];
             const submittedFields = form.serialize();
@@ -183,7 +274,7 @@
             }).fail(function (response) {
                 const errors = response.responseJSON?.errors;
                 const message = Object.values(errors ?? {}).flat().join(' ')
-                    || response.responseJSON?.message || 'L’opération a échoué.';
+                    || response.responseJSON?.message || 'L’opération n’a pas abouti. Veuillez réessayer.';
                 showStatus(message, 'danger');
             }).always(function () {
                 requestButtons.prop('disabled', false);
@@ -204,9 +295,9 @@
         $('#deploy-button').on('click', function () {
             const email = $('#email')[0];
 
-            const action = 'Remplacer la signature Gmail et mettre à jour la fiche Google Workspace de ';
+            const action = 'Souhaitez-vous remplacer la signature Gmail et mettre à jour la fiche de l’annuaire pour ';
 
-            if (form[0].reportValidity() && window.confirm(action + email.value + ' ?')) {
+            if (form[0].reportValidity() && window.confirm(action + email.value + '\u202f?')) {
                 sendSignature('deploy');
             }
         });

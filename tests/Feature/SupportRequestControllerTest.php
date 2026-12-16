@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Article;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -57,6 +58,50 @@ class SupportRequestControllerTest extends TestCase
         $this->post(route('support-request.portal', ['ticket' => 81]))->assertRedirect(route('dashboard'));
         $this->post(route('support-request.resolve', ['ticket' => 81]))->assertRedirect(route('dashboard'));
         $this->post(route('support-request.store'))->assertRedirect(route('dashboard'));
+        Http::assertNothingSent();
+    }
+
+    public function test_article_support_sends_the_question_and_internal_link_and_returns_to_the_form(): void
+    {
+        Http::fake([
+            self::TEAMS_URL => Http::response(self::VERIFIED_TEAM),
+            self::PARTNERS_URL => Http::response(self::EXISTING_PARTNER),
+            self::TICKETS_URL => Http::response([38]),
+        ]);
+        $article = Article::factory()->create(['shared' => true, 'title' => 'Arrivée & matériel']);
+        $url = route('knowledge.show', $article);
+        $action = route('support-request.store', ['article' => $article->id]);
+        $this->actingAs(User::factory()->create())->get($url)->assertOk()
+            ->assertSee('action="'.$action.'"', false)->assertSee('value="Arrivée &amp; matériel"', false)
+            ->assertSeeText('Votre question')->assertSee('name="attachments[]"', false);
+        Http::assertNothingSent();
+        $payload = [
+            'request_token' => session('article_support_tokens.'.$article->id),
+            'subject' => $article->title,
+            'description' => 'Quel délai pour un Mac ?',
+        ];
+        $this->post($action, $payload)->assertRedirect($url.'#article-support')->assertSessionHas('support_ticket_id', 38);
+        $this->get($url)->assertOk()->assertSeeText('Votre question a été transmise au support.')->assertSeeText('Ticket Odoo n° 38.');
+        $ticket = Http::recorded()[2][0]->data()['vals_list'][0];
+        $this->assertSame($article->title, $ticket['name']);
+        $this->assertSame($payload['description']."<br>\n<br>\nDocumentation : ".$url, $ticket['description']);
+        $this->post($action, $payload)->assertSessionHasErrors('request_token');
+        Http::assertSentCount(3);
+    }
+
+    public function test_article_support_preserves_input_on_validation_errors_and_rechecks_access_before_sending(): void
+    {
+        $article = Article::factory()->create(['shared' => true]);
+        $url = route('knowledge.show', $article);
+        $action = route('support-request.store', ['article' => $article->id]);
+        $this->actingAs(User::factory()->create())->get($url)->assertOk()->assertSee($action);
+        $payload = ['request_token' => session('article_support_tokens.'.$article->id), 'subject' => 'Objet modifié'];
+        $this->post($action, $payload)->assertRedirect($url.'#article-support')->assertSessionHasErrors('description');
+        $this->withCookie(config('session.cookie'), session()->getId())->get($url)->assertOk()
+            ->assertSee('value="Objet modifié"', false)->assertSeeText('Saisissez votre question.');
+        $article->archived = true;
+        $article->save();
+        $this->post($action, $payload + ['description' => 'Besoin de précisions'])->assertNotFound();
         Http::assertNothingSent();
     }
 

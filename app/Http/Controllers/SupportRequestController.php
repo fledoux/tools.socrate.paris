@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\OdooHelpdesk;
+use App\Services\SupportRequestForm;
 use DomainException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Filesystem\FileNotFoundException;
@@ -12,19 +13,17 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use UnexpectedValueException;
 
 class SupportRequestController extends Controller
 {
-    public function index(Request $request, OdooHelpdesk $helpdesk): View
+    public function index(): View
     {
-        return view('support.request', [
-            'supportAvailable' => $helpdesk->isConfigured(),
-            'requestToken' => $request->session()->remember('support_request_token', fn (): string => Str::random(40)),
-        ]);
+        return view('support.request', (new SupportRequestForm)->viewData());
     }
 
     public function history(Request $request, OdooHelpdesk $helpdesk): Response
@@ -115,24 +114,25 @@ class SupportRequestController extends Controller
 
     public function store(Request $request, OdooHelpdesk $helpdesk): RedirectResponse
     {
+        $form = SupportRequestForm::fromSubmission($request);
         if (! $helpdesk->isConfigured()) {
-            return to_route('support-request')->withInput()->withErrors(['support' => 'L’envoi au support informatique est temporairement indisponible.']);
+            return redirect()->to($form->returnUrl())->withInput()->withErrors(['support' => 'L’envoi au support informatique est temporairement indisponible.']);
         }
 
-        $validated = $request->validate([
-            'request_token' => ['required', 'string', Rule::in([(string) $request->session()->get('support_request_token')])],
+        $validator = Validator::make($request->all(), [
+            'request_token' => ['required', 'string', Rule::in([(string) $request->session()->get($form->tokenKey())])],
             'subject' => ['required', 'string', 'max:180'],
             'description' => ['required', 'string', 'max:10000'],
             'attachments' => ['sometimes', 'array', 'max:3'],
             'attachments.*' => ['bail', 'required', 'file', 'max:2048', 'mimes:pdf,png,jpg,jpeg,webp,txt,log,docx,xlsx', 'extensions:pdf,png,jpg,jpeg,webp,txt,log,docx,xlsx'],
         ], [
             'request_token.*' => 'Ce formulaire a expiré ou a déjà été envoyé.',
-            'subject.required' => 'Renseignez l’objet de la demande.',
+            'subject.required' => $form->isArticleQuestion() ? 'Renseignez l’objet de votre question.' : 'Renseignez l’objet de la demande.',
             'subject.string' => 'L’objet doit être du texte.',
             'subject.max' => 'L’objet est limité à 180 caractères.',
-            'description.required' => 'Décrivez votre problème.',
-            'description.string' => 'La description doit être du texte.',
-            'description.max' => 'La description est limitée à 10 000 caractères.',
+            'description.required' => $form->isArticleQuestion() ? 'Saisissez votre question.' : 'Décrivez votre problème.',
+            'description.string' => $form->isArticleQuestion() ? 'La question doit être du texte.' : 'La description doit être du texte.',
+            'description.max' => $form->isArticleQuestion() ? 'La question est limitée à 10 000 caractères.' : 'La description est limitée à 10 000 caractères.',
             'attachments.array' => 'Sélectionnez des fichiers en pièces jointes.',
             'attachments.max' => 'Vous pouvez joindre trois fichiers au maximum.',
             'attachments.*.max' => 'Chaque pièce jointe est limitée à 2 Mo.',
@@ -141,12 +141,18 @@ class SupportRequestController extends Controller
             'attachments.*.extensions' => 'L’extension d’une pièce jointe n’est pas prise en charge.',
         ]);
 
-        $request->session()->forget('support_request_token');
+        if ($validator->fails()) {
+            throw (new ValidationException($validator))->redirectTo($form->returnUrl());
+        }
+
+        $validated = $validator->validated();
+        $request->session()->forget($form->tokenKey());
+        $description = $form->description($validated['description']);
 
         try {
-            $ticketId = $helpdesk->createTicket($request->user(), $validated['subject'], $validated['description']);
+            $ticketId = $helpdesk->createTicket($request->user(), $validated['subject'], $description);
         } catch (DomainException|LockTimeoutException $exception) {
-            return to_route('support-request')->withInput()->withErrors([
+            return redirect()->to($form->returnUrl())->withInput()->withErrors([
                 'support' => $exception instanceof DomainException
                     ? $exception->getMessage()
                     : 'La recherche de votre contact Odoo est déjà en cours. Réessayez dans quelques instants.',
@@ -157,12 +163,12 @@ class SupportRequestController extends Controller
                 'http_status' => $exception instanceof RequestException ? $exception->response->status() : null,
             ]);
 
-            return to_route('support-request')->withInput()->withErrors([
+            return redirect()->to($form->returnUrl())->withInput()->withErrors([
                 'support' => 'Odoo n’a pas confirmé la création du ticket. Vérifiez auprès du support avant d’envoyer la même demande à nouveau.',
             ]);
         }
 
-        $confirmation = to_route('support-request')->with('support_ticket_id', $ticketId);
+        $confirmation = redirect()->to($form->returnUrl())->with('support_ticket_id', $ticketId);
 
         try {
             $helpdesk->attachFiles($ticketId, array_values($validated['attachments'] ?? []));

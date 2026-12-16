@@ -1,5 +1,5 @@
 <div class="col-md-6 col-lg-4">
-    <section class="card" aria-labelledby="featured-title">
+    <section @class(['card', 'bg-warning-subtle border-warning text-warning-emphasis' => $featuredArticles->isNotEmpty()]) aria-labelledby="featured-title">
         <div class="card-body p-4">
             <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
                 <h2 class="h5 mb-0" id="featured-title">
@@ -18,9 +18,9 @@
             @endif
             <div class="list-group list-group-flush">
                 @forelse ($featuredArticles as $document)
-                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-2 px-1 py-2"
+                    <a class="list-group-item list-group-item-action list-group-item-warning d-flex align-items-center gap-2 px-1 py-2"
                        href="{{ route('knowledge.show', $document) }}">
-                        <i class="far fa-file-lines text-body-secondary" aria-hidden="true"></i>
+                        <i class="far fa-file-lines" aria-hidden="true"></i>
                         <span class="fw-medium text-break">{{ $document->title }}</span>
                     </a>
                 @empty

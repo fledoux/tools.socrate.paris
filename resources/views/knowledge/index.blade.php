@@ -193,6 +193,9 @@
                         <span class="visually-hidden" id="share-disabled">Le partage externe est désactivé pour cette fiche.</span>
                     </span>
                 @endif
+                @if ($article->shared && !$article->archived)
+                    @include('knowledge.support-button')
+                @endif
                 <a class="btn btn-sm btn-outline-primary" href="{{ route('knowledge.read',$article) }}" target="_blank" rel="noopener noreferrer">Visualiser</a>
                 @can('update',$article)
                     <a class="btn btn-sm btn-outline-secondary" href="{{ route('knowledge.create',['parent'=>$article->id]) }}">＋ Sous-article</a>
@@ -204,7 +207,7 @@
             @if (session('status') || (!$withShares && session('share_status')))
                 <div class="alert alert-success" role="status">{{ session('status') ?? session('share_status') }}</div>
             @endif
-            @if ($errors->any() && !($canShare && $errors->hasAny(['email', 'duration'])))
+            @if ($errors->any() && !($canShare && $errors->hasAny(['email', 'duration'])) && !$errors->hasAny(['support', 'request_token', 'subject', 'description', 'attachments', 'attachments.*']))
                 <div class="alert alert-danger" role="alert">
                     @foreach ($errors->all() as $error)
                         <div>{{ $error }}</div>
@@ -246,6 +249,9 @@
                     @endif
                     @include('knowledge.footer')
                 </article>
+                @if ($article->shared && !$article->archived)
+                    @include('knowledge.support')
+                @endif
                 @if ($withShares)
                     <aside class="col-xl-4 mt-4 mt-xl-0" aria-labelledby="share-title-admin">
                         <div class="article-shares card bg-body-tertiary px-3" id="share-history">

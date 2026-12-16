@@ -43,6 +43,15 @@ class ArticleShareTest extends TestCase
         return Mail::sent(ArticleInvitation::class)->last()->link;
     }
 
+    public function test_external_links_never_expose_the_article_support_form(): void
+    {
+        Mail::fake();
+        $article = Article::factory()->create(['shared' => true, 'external_sharing' => true]);
+        $this->actingAs($this->admin());
+        $link = $this->invite($article);
+        $this->get($link)->assertOk()->assertDontSee('id="article-support"', false)->assertDontSee('name="request_token"', false);
+    }
+
     public function test_invitations_use_the_project_sender_and_reply_address(): void
     {
         $sent = Mail::mailer('array')->to('client@example.org')->send(
@@ -174,8 +183,8 @@ class ArticleShareTest extends TestCase
         $this->assertDatabaseMissing('article_shares', ['token_hash' => basename($link)]);
         $this->actingAsGuest()->get($link)->assertOk()->assertSeeText($article->title)
             ->assertSeeText($article->body)->assertDontSeeText($child->title)->assertDontSeeText('Modifier')
-            ->assertSeeText('Cette documentation est la propriété du Groupe Socrate. Toute rediffusion est interdite.')
-            ->assertSeeTextInOrder(['GROUPE SOCRATE', 'Siège social au 91 AVENUE KLEBER, 75016 PARIS', 'SIRET 933 527 020 00012'])
+            ->assertSeeText('Cette documentation est la propriété du Groupe Socrate. Toute diffusion non autorisée est interdite.')
+            ->assertSeeTextInOrder(['GROUPE SOCRATE', '91 AVENUE KLEBER, 75016 PARIS', 'SIRET 933 527 020 00012'])
             ->assertDontSeeText(['SASU au capital de', 'RCS Paris', 'SIREN', 'TVA intracommunautaire', 'EUID'])
             ->assertDontSeeText('52 rue Montmartre')
             ->assertDontSee('client@example.org')->assertHeader('Referrer-Policy', 'no-referrer');

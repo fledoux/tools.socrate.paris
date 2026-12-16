@@ -84,6 +84,22 @@ class ArticleControllerTest extends TestCase
         $this->actingAs($reader)->get(route('dashboard'))->assertDontSeeText($child->title);
     }
 
+    public function test_shared_articles_display_the_support_module_without_configuration(): void
+    {
+        $article = Article::factory()->create(['shared' => true, 'title' => 'compta']);
+        Article::factory()->create(['shared' => true, 'parent_id' => $article->id]);
+
+        $this->actingAs($this->admin())->get(route('knowledge.show', $article))->assertOk()
+            ->assertSeeInOrder(['aria-controls="article-support" aria-expanded="false"', 'Poser une question au support', 'Visualiser', 'Sous-articles', '</article>', '<dialog id="article-support"', 'Question au support',
+                route('support-request.history'), 'Mes demandes', 'value="compta"', 'Votre question', 'Pièces jointes', 'Envoyer ma question', '</dialog>'], false)
+            ->assertDontSee('<dialog open', false);
+        $this->get(route('knowledge.read', $article))->assertOk()
+            ->assertDontSeeText('Poser une question au support')
+            ->assertDontSee('id="article-support"', false)
+            ->assertDontSee(route('support-request.history'));
+        $this->get(route('knowledge.edit', $article))->assertOk()->assertDontSee('id="article-support"', false);
+    }
+
     public function test_admins_can_feature_an_article_from_its_preferences_and_uncheck_it_on_publication(): void
     {
         $admin = $this->admin();
@@ -173,7 +189,7 @@ class ArticleControllerTest extends TestCase
         $this->actingAs(User::factory()->create())->get(route('knowledge.show', $article))
             ->assertSee('href="'.$url.'" target="_blank" rel="noopener noreferrer">Visualiser</a>', false);
         $this->get($url)->assertOk()->assertSeeText($article->title)->assertSee('<h2>Connexion</h2>', false)
-            ->assertSeeText('Toute rediffusion est interdite.')->assertDontSeeText('Partage externe')
+            ->assertSeeText('Toute diffusion non autorisée est interdite.')->assertDontSeeText('Partage externe')
             ->assertDontSee('data-view-url')->assertDontSee('recordView');
         $this->assertDatabaseCount('article_shares', 0);
     }
@@ -186,13 +202,13 @@ class ArticleControllerTest extends TestCase
         foreach (['knowledge.show', 'knowledge.edit', 'knowledge.read'] as $route) {
             $response = $this->get(route($route, $article))->assertOk()->assertSeeTextInOrder([
                 'Fin de la procédure',
-                'Cette documentation est la propriété du Groupe Socrate. Toute rediffusion est interdite.',
-                'GROUPE SOCRATE', 'Siège social au 91 AVENUE KLEBER, 75016 PARIS', 'SIRET 933 527 020 00012',
+                'Cette documentation est la propriété du Groupe Socrate. Toute diffusion non autorisée est interdite.',
+                'GROUPE SOCRATE', '91 AVENUE KLEBER, 75016 PARIS', 'SIRET 933 527 020 00012',
             ]);
-            $this->assertSame(1, substr_count($response->getContent(), 'Toute rediffusion est interdite.'));
+            $this->assertSame(1, substr_count($response->getContent(), 'Toute diffusion non autorisée est interdite.'));
         }
 
-        $this->get(route('knowledge.index'))->assertOk()->assertDontSeeText('Toute rediffusion est interdite.');
+        $this->get(route('knowledge.index'))->assertOk()->assertDontSeeText('Toute diffusion non autorisée est interdite.');
     }
 
     public function test_only_administrators_can_publish_and_readers_can_search_article_content(): void

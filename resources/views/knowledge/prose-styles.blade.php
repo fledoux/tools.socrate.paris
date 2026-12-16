@@ -1,4 +1,25 @@
         .paper { max-width:66rem; margin:8px auto; overflow-wrap:anywhere }
+        #article-support {
+            margin:0 0 0 auto; width:min(30rem,100%); max-width:100%;
+            height:100dvh; max-height:100dvh; overflow-y:auto; overscroll-behavior:contain
+        }
+        #article-support::backdrop { background:rgba(0,0,0,.45) }
+        @media screen and (min-width:1200px) {
+            .paper:has(> #article-support[open]) {
+                display:grid; grid-template-columns:minmax(0,2fr) minmax(21rem,1fr);
+                max-width:none; align-items:start; row-gap:1rem; grid-template-rows:auto 1fr
+            }
+            .paper:has(> #article-support[open]) > article {
+                grid-column:1; grid-row:span 2; width:auto; padding-right:1.5rem
+            }
+            .paper:has(> #article-support[open]) > aside { grid-column:2; width:auto }
+            .paper:has(> #article-support[open]) > .alert { grid-column:1 / -1 }
+            #article-support[open] {
+                position:static; grid-column:2; width:auto; height:auto; max-height:none; margin:0;
+                min-width:0; justify-self:stretch
+            }
+            .row > #article-support[open] { margin-inline:calc(.5 * var(--bs-gutter-x)) }
+        }
         .prose { line-height:1.7; overflow-x:auto }
         .prose p { line-height:1.5 }
         .prose p:has(+ p) { margin-bottom:.375rem }

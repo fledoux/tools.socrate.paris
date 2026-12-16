@@ -66,17 +66,37 @@
                         <span class="text-body-secondary">· Envoyé par {{ $share->sender_name }} ({{ $share->sender_email }})</span>
                     @endif
                 </div>
-                <div class="share-details text-body-secondary {{ $article ? 'mt-2' : '' }}">
-                    <span class="text-success">Envoyé le {{ $date($share->created_at) }}</span>
+                <ul class="share-details list-unstyled mb-0 {{ $article ? 'mt-2 text-body' : 'text-body-secondary' }}">
+                    <li class="text-success">
+                        @if ($article)
+                            <i class="fa-solid fa-circle-small" aria-hidden="true"></i>
+                        @endif
+                        <span>Envoyé le {{ $date($share->created_at) }}</span>
+                    </li>
                     @if ($share->expires_at)
-                        <span class="text-warning">Échéance le {{ $date($share->expires_at) }}</span>
+                        <li class="text-warning">
+                            @if ($article)
+                                <i class="fa-solid fa-circle-small" aria-hidden="true"></i>
+                            @endif
+                            <span>Échéance le {{ $date($share->expires_at) }}</span>
+                        </li>
                     @else
-                        <span>Sans expiration</span>
+                        <li>
+                            @if ($article)
+                                <i class="fa-solid fa-circle-small" aria-hidden="true"></i>
+                            @endif
+                            <span>Sans expiration</span>
+                        </li>
                     @endif
                     @if ($share->revoked_at)
-                        <span class="text-danger">Révoqué le {{ $date($share->revoked_at) }}</span>
+                        <li class="text-danger">
+                            @if ($article)
+                                <i class="fa-solid fa-circle-small" aria-hidden="true"></i>
+                            @endif
+                            <span>Révoqué le {{ $date($share->revoked_at) }}</span>
+                        </li>
                     @endif
-                </div>
+                </ul>
             </div>
             <div @class([$article ? 'mt-2' : 'mt-1', 'alert alert-success p-2 mb-0' => $share->views > 0])>
                 <strong>{{ $share->views }} consultation{{ $share->views > 1 ? 's' : '' }}</strong>

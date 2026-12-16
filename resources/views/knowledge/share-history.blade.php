@@ -66,7 +66,7 @@
                         <span class="text-body-secondary">· Envoyé par {{ $share->sender_name }} ({{ $share->sender_email }})</span>
                     @endif
                 </div>
-                <ul class="share-details list-unstyled mb-0 {{ $article ? 'mt-2 text-body' : 'text-body-secondary' }}">
+                <ul class="share-details list-unstyled mb-0 {{ $article ? 'share-bullets mt-2 text-body' : 'text-body-secondary' }}">
                     <li class="text-success">
                         @if ($article)
                             <i class="fa-solid fa-circle-small" aria-hidden="true"></i>
@@ -101,9 +101,14 @@
             <div @class([$article ? 'mt-2' : 'mt-1', 'alert alert-success p-2 mb-0' => $share->views > 0])>
                 <strong>{{ $share->views }} consultation{{ $share->views > 1 ? 's' : '' }}</strong>
                 @if ($share->viewTimes->isNotEmpty())
-                    <ul class="share-views ps-3 mb-0" aria-label="Consultations en heure de Paris">
+                    <ul class="share-views {{ $article ? 'share-bullets list-unstyled' : 'ps-3' }} mb-0" aria-label="Consultations en heure de Paris">
                         @foreach ($share->viewTimes as $time)
-                            <li>{{ $date($time, true) }}</li>
+                            <li>
+                                @if ($article)
+                                    <i class="fa-solid fa-circle-small text-secondary" aria-hidden="true"></i>
+                                @endif
+                                {{ $date($time, true) }}
+                            </li>
                         @endforeach
                     </ul>
                 @endif

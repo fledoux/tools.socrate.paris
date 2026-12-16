@@ -43,8 +43,8 @@
         .article-shares { min-width:0; scroll-margin-top:1rem }
         .article-shares .share-entries { overflow-y:auto }
         .share-views { max-height:12rem; overflow-y:auto; font-variant-numeric:tabular-nums }
-        .article-shares .share-details > li { display:flex; align-items:center; gap:.25rem }
-        .article-shares .share-details .fa-circle-small {
+        .article-shares .share-bullets > li { display:flex; align-items:center; gap:.25rem }
+        .article-shares .share-bullets .fa-circle-small {
             flex:0 0 1rem; font-size:1.125em;
             /* Remplit aussi le cercle lorsque seule la police Regular est disponible. */
             background:radial-gradient(circle, currentColor .31em, transparent .33em)

@@ -13,6 +13,18 @@
     <div class="d-flex flex-wrap align-items-center gap-2 border-top small {{ $article ? 'py-3' : 'py-2' }}">
         <div class="flex-grow-1 text-break">
             <div class="alert alert-secondary p-2 mb-0">
+                @if (!$share->revoked_at && !$expired)
+                    <form class="float-end ms-2" method="post" action="{{ route('knowledge.shares.destroy', [$share->article_id, $share->id]) }}">
+                        @csrf
+                        @method('DELETE')
+                        @if ($article)
+                            <input type="hidden" name="from_article" value="1">
+                            <input type="hidden" name="history" value="{{ (int) $showHistory }}">
+                        @endif
+                        <input type="hidden" name="shares" value="{{ $shares->currentPage() }}">
+                        <button class="btn btn-sm btn-outline-danger" aria-label="Révoquer le lien pour {{ $share->recipient_email }}">Révoquer</button>
+                    </form>
+                @endif
                 @if (!$article)
                     @if ($share->archived)
                         <strong>{{ $share->title }} (archivé)</strong>
@@ -91,18 +103,6 @@
                 </div>
             @endif
         </div>
-        @if (!$share->revoked_at && !$expired)
-            <form method="post" action="{{ route('knowledge.shares.destroy', [$share->article_id, $share->id]) }}">
-                @csrf
-                @method('DELETE')
-                @if ($article)
-                    <input type="hidden" name="from_article" value="1">
-                    <input type="hidden" name="history" value="{{ (int) $showHistory }}">
-                @endif
-                <input type="hidden" name="shares" value="{{ $shares->currentPage() }}">
-                <button class="btn btn-sm btn-outline-danger" aria-label="Révoquer le lien pour {{ $share->recipient_email }}">Révoquer</button>
-            </form>
-        @endif
     </div>
 @empty
     <p class="text-body-secondary">Aucun partage externe.</p>

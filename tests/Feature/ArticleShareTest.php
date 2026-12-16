@@ -374,6 +374,7 @@ class ArticleShareTest extends TestCase
             ->assertSee($show.'?history=0#share-history')
             ->assertSee(route('knowledge.shares.destroy', [$article, $id]))->assertDontSee(basename($link));
         $this->get($show.'?history=0')->assertSeeText('client@example.org')->assertDontSee('expired@example.org')
+            ->assertSeeInOrder(['alert alert-secondary', 'Révoquer le lien pour client@example.org', 'Envoyé par'], false)
             ->assertSee($show.'#share-history')->assertSeeText('Voir tous les liens');
         $this->get(route('knowledge.list'))->assertOk()->assertSeeText('1 lien actif');
         $this->delete(route('knowledge.shares.destroy', [$other, $id]))->assertNotFound();

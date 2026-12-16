@@ -113,6 +113,7 @@ Route::middleware('auth')->prefix('connaissances')->name('knowledge.')->controll
     Route::get('/', 'index')->name('index');
     Route::get('/articles', 'index')->name('list');
     Route::get('/configuration', 'index')->name('settings');
+    Route::put('/tableau-de-bord', 'updateFeatured')->can('publish', Article::class)->name('featured.update');
     Route::get('/nouveau', 'index')->name('create');
     Route::post('/images', [ArticleImageController::class, 'store'])->middleware('throttle:30,1')->name('images.store');
     Route::get('/images/{image}', [ArticleImageController::class, 'show'])->whereUuid('image')->name('images.show');

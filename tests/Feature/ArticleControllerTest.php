@@ -24,6 +24,123 @@ class ArticleControllerTest extends TestCase
         return $user;
     }
 
+    public function test_admins_can_select_and_remove_multiple_dashboard_articles_without_republishing_them(): void
+    {
+        $admin = $this->admin();
+        $reader = User::factory()->create();
+        $first = Article::factory()->create(['shared' => true, 'title' => 'Accès distant', 'updated_at' => now()->subDay()]);
+        $second = Article::factory()->create(['shared' => true, 'title' => 'Imprimantes']);
+        $url = route('knowledge.featured.update');
+
+        $this->actingAs($reader)->get(route('dashboard'))->assertOk()->assertDontSeeText('Documentation à la une');
+        $this->actingAs($admin)->get(route('dashboard'))->assertOk()->assertSeeText('Documentation à la une')
+            ->assertSee('action="'.$url.'"', false)->assertSee('name="articles[]" value="'.$first->id.'"', false);
+        $this->put($url, ['articles' => [$second->id, $first->id]])->assertRedirect(route('dashboard'));
+        $this->get(route('dashboard'))->assertSee('name="articles[]" value="'.$first->id.'" checked', false);
+        $this->assertSame($first->updated_at->timestamp, $first->fresh()->updated_at->timestamp);
+        $this->assertSame(1, $first->fresh()->version);
+
+        $this->actingAs($reader)->get(route('dashboard'))->assertOk()
+            ->assertSeeTextInOrder(['Documentation à la une', 'Accès distant', 'Imprimantes'])
+            ->assertSee('href="'.route('knowledge.show', $first).'"', false)->assertDontSee($url);
+        $this->actingAs($admin)->put($url, ['articles' => [$second->id]])->assertRedirect(route('dashboard'));
+        $this->actingAs($reader)->get(route('dashboard'))->assertDontSeeText('Accès distant')->assertSeeText('Imprimantes');
+        $this->actingAs($admin)->put($url)->assertRedirect(route('dashboard'));
+        $this->actingAs($reader)->get(route('dashboard'))->assertDontSeeText('Documentation à la une');
+    }
+
+    public function test_dashboard_selection_excludes_private_and_archived_articles_and_rejects_non_admins(): void
+    {
+        $admin = $this->admin();
+        $featured = Article::factory()->create(['shared' => true, 'featured_on_dashboard' => true]);
+        $private = Article::factory()->create(['user_id' => $admin->id, 'title' => 'Note privée']);
+        $archived = Article::factory()->create(['shared' => true, 'archived' => true, 'title' => 'Ancienne procédure']);
+        $url = route('knowledge.featured.update');
+
+        $this->put($url)->assertRedirect(route('dashboard'));
+        $this->actingAs(User::factory()->create())->put($url)->assertForbidden();
+        $this->actingAs($admin)->get(route('dashboard'))->assertOk()->assertDontSeeText('Note privée')->assertDontSeeText('Ancienne procédure');
+        $this->put($url, ['articles' => [$private->id]])->assertSessionHasErrors('articles');
+        $this->put($url, ['articles' => [$archived->id]])->assertSessionHasErrors('articles');
+        $this->assertTrue($featured->refresh()->featured_on_dashboard);
+        $this->assertFalse($private->refresh()->featured_on_dashboard);
+        $this->assertFalse($archived->refresh()->featured_on_dashboard);
+    }
+
+    public function test_dashboard_articles_follow_inherited_group_access_and_leave_the_selection_on_archive(): void
+    {
+        $group = Group::factory()->create(['knowledge_only' => true]);
+        $reader = User::factory()->create();
+        $parent = Article::factory()->create(['shared' => true]);
+        $parent->groups()->attach($group);
+        $child = Article::factory()->create(['shared' => true, 'parent_id' => $parent->id, 'featured_on_dashboard' => true, 'title' => 'Procédure réservée']);
+
+        $this->actingAs($reader)->get(route('dashboard'))->assertOk()
+            ->assertDontSeeText('Documentation à la une')->assertDontSeeText($child->title)->assertDontSee(route('knowledge.show', $child));
+        $group->users()->attach($reader);
+        $this->get(route('dashboard'))->assertOk()->assertSeeText($child->title);
+        $this->actingAs($this->admin())->patch(route('knowledge.archive', $child), ['version' => 1])->assertRedirect();
+        $this->assertFalse($child->refresh()->featured_on_dashboard);
+        $this->actingAs($reader)->get(route('dashboard'))->assertDontSeeText($child->title);
+    }
+
+    public function test_admins_can_feature_an_article_from_its_preferences_and_uncheck_it_on_publication(): void
+    {
+        $admin = $this->admin();
+        $reader = User::factory()->create();
+        $fields = ['title' => 'Guide de connexion', 'shared' => 1, 'featured_on_dashboard' => 1, 'original_featured_on_dashboard' => 0];
+        $this->actingAs($admin)->get(route('knowledge.create', ['shared' => 1]))->assertOk()
+            ->assertSeeTextInOrder(['Article parent', 'Titre du menu', 'Mettre à la une sur le tableau de bord', 'Qui peut lire cet article ?']);
+        $draft = $this->postJson(route('knowledge.store'), ['intent' => 'draft'] + $fields)->assertOk()->json();
+        $this->get($draft['url'])->assertOk()->assertSee('name="featured_on_dashboard" value="1" checked', false);
+        $this->actingAs($reader)->get(route('dashboard'))->assertDontSeeText('Guide de connexion');
+
+        $this->actingAs($admin)->post(route('knowledge.store'), [
+            'intent' => 'publish', 'draft_id' => $draft['id'], 'draft_version' => $draft['version'],
+            'title' => $fields['title'], 'shared' => 1,
+        ])->assertSessionHasNoErrors();
+        $article = Article::firstOrFail();
+        $this->get(route('knowledge.edit', $article))->assertOk()
+            ->assertSee('fa-pen-to-square small text-warning"', false)
+            ->assertSee('name="featured_on_dashboard" value="1" checked', false);
+
+        $url = route('knowledge.update', $article);
+        $revision = ['title' => $article->title, 'version' => 1, 'featured_on_dashboard' => 0, 'original_featured_on_dashboard' => 1];
+        $draft = $this->putJson($url, ['intent' => 'draft'] + $revision)->assertOk()->json();
+        $this->get($draft['url'])->assertOk()->assertDontSee('name="featured_on_dashboard" value="1" checked', false);
+        $this->actingAs($reader)->get(route('dashboard'))->assertSeeText($article->title);
+        $this->actingAs($admin)->put($url, [
+            'intent' => 'publish', 'draft_id' => $draft['id'], 'draft_version' => $draft['version'],
+        ] + $revision)->assertRedirect(route('knowledge.show', $article));
+        $this->actingAs($reader)->get(route('dashboard'))->assertDontSeeText($article->title);
+    }
+
+    public function test_publishing_an_unchanged_preference_preserves_a_new_dashboard_selection(): void
+    {
+        $article = Article::factory()->create(['shared' => true]);
+        $fields = ['title' => $article->title, 'version' => 1, 'original_featured_on_dashboard' => 0, 'featured_on_dashboard' => 0];
+        $url = route('knowledge.update', $article);
+        $draft = $this->actingAs($this->admin())->putJson($url, ['intent' => 'draft'] + $fields)->assertOk()->json();
+        $this->put(route('knowledge.featured.update'), ['articles' => [$article->id]])->assertRedirect(route('dashboard'));
+
+        $this->get($draft['url'])->assertOk()->assertSee('name="featured_on_dashboard" value="1" checked', false);
+        $this->put($url, ['intent' => 'publish', 'draft_id' => $draft['id'], 'draft_version' => $draft['version']] + $fields)
+            ->assertRedirect(route('knowledge.show', $article));
+        $this->assertTrue($article->refresh()->featured_on_dashboard);
+    }
+
+    public function test_private_articles_cannot_be_featured_from_the_editor(): void
+    {
+        $admin = $this->admin();
+        $private = Article::factory()->create(['user_id' => $admin->id]);
+        $this->actingAs($admin)->get(route('knowledge.edit', $private))->assertOk()->assertDontSee('name="featured_on_dashboard"', false);
+        $this->putJson(route('knowledge.update', $private), ['version' => 1, 'title' => $private->title, 'featured_on_dashboard' => 1])
+            ->assertJsonValidationErrors('featured_on_dashboard');
+        $this->actingAs(User::factory()->create())->get(route('knowledge.create'))->assertOk()
+            ->assertDontSee('name="featured_on_dashboard"', false);
+        $this->postJson(route('knowledge.store'), ['title' => 'Note', 'shared' => 1, 'featured_on_dashboard' => 1])->assertForbidden();
+    }
+
     public function test_private_articles_are_hidden_from_everyone_else_including_administrators(): void
     {
         $this->get(route('knowledge.index'))->assertRedirect(route('dashboard'));
@@ -59,6 +176,23 @@ class ArticleControllerTest extends TestCase
             ->assertSeeText('Toute rediffusion est interdite.')->assertDontSeeText('Partage externe')
             ->assertDontSee('data-view-url')->assertDontSee('recordView');
         $this->assertDatabaseCount('article_shares', 0);
+    }
+
+    public function test_the_socrate_footer_appears_once_after_the_article_in_each_view(): void
+    {
+        $article = Article::factory()->create(['shared' => true, 'body' => 'Fin de la procédure']);
+        $this->actingAs($this->admin());
+
+        foreach (['knowledge.show', 'knowledge.edit', 'knowledge.read'] as $route) {
+            $response = $this->get(route($route, $article))->assertOk()->assertSeeTextInOrder([
+                'Fin de la procédure',
+                'Cette documentation est la propriété du Groupe Socrate. Toute rediffusion est interdite.',
+                'GROUPE SOCRATE', 'Siège social au 91 AVENUE KLEBER, 75016 PARIS', 'SIRET 933 527 020 00012',
+            ]);
+            $this->assertSame(1, substr_count($response->getContent(), 'Toute rediffusion est interdite.'));
+        }
+
+        $this->get(route('knowledge.index'))->assertOk()->assertDontSeeText('Toute rediffusion est interdite.');
     }
 
     public function test_only_administrators_can_publish_and_readers_can_search_article_content(): void

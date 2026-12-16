@@ -124,6 +124,29 @@ class ArticleController extends Controller
         }
     }
 
+    public function updateFeatured(Request $request): RedirectResponse
+    {
+        abort_unless(Article::supportsDashboard(), 404);
+        $validated = $request->validate([
+            'articles' => 'sometimes|array|list',
+            'articles.*' => 'integer|min:1|distinct',
+        ]);
+        $ids = $validated['articles'] ?? [];
+
+        DB::transaction(function () use ($ids): void {
+            $articles = DB::table('articles')->where('shared', true)->where('archived', false);
+            $available = (clone $articles)->whereIn('id', $ids)->lockForUpdate()->pluck('id');
+            if ($available->count() !== count($ids)) {
+                throw ValidationException::withMessages(['articles' => 'Une fiche est indisponible. Vérifiez votre sélection.']);
+            }
+
+            (clone $articles)->where('featured_on_dashboard', true)->whereNotIn('id', $ids)->update(['featured_on_dashboard' => false]);
+            $articles->whereIn('id', $ids)->update(['featured_on_dashboard' => true]);
+        }, 3);
+
+        return to_route('dashboard')->with('featured_status', 'Sélection enregistrée.');
+    }
+
     public function archive(Request $request, Article $article): RedirectResponse
     {
         $request->validate(['version' => 'required|integer']);
@@ -137,6 +160,9 @@ class ArticleController extends Controller
             $entry->ignore_parent_groups = false;
             $entry->archived = ! $entry->archived;
             if ($entry->archived) {
+                if ($entry->featured_on_dashboard) {
+                    $entry->featured_on_dashboard = false;
+                }
                 DB::table('article_shares')->where('article_id', $entry->id)->whereNull('revoked_at')
                     ->update(['revoked_at' => now()]);
             }
@@ -253,6 +279,14 @@ class ArticleController extends Controller
             $entry->ignore_parent_groups = $entry->shared && $entry->parent_id !== null
                 && $request->validated('ignore_parent_groups', $draft?->ignore_parent_groups ?? $entry->ignore_parent_groups);
             if ($entry->shared) {
+                if ($request->has('featured_on_dashboard')) {
+                    $featured = $request->boolean('featured_on_dashboard');
+                    if (! $request->has('original_featured_on_dashboard') || $featured !== $request->boolean('original_featured_on_dashboard')) {
+                        $entry->featured_on_dashboard = $featured;
+                    }
+                } elseif (isset($draft->featured_on_dashboard)) {
+                    $entry->featured_on_dashboard = $draft->featured_on_dashboard;
+                }
                 foreach (['external_sharing', 'children_external_sharing'] as $field) {
                     $entry->{$field} = match ($request->validated($field)) {
                         'allow' => true,

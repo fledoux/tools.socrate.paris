@@ -37,7 +37,9 @@
         #share-status:empty { display:none }
         #share-dialog::backdrop { background:rgba(0,0,0,.45) }
         .paper.article-layout { max-width:none; margin:1.25rem auto 0 }
-        .paper.article-layout.row { margin-inline:calc(-.5 * var(--bs-gutter-x)) }
+        @media screen {
+            .paper.article-layout.row { margin-inline:calc(-.5 * var(--bs-gutter-x)) }
+        }
         .article-shares { min-width:0; scroll-margin-top:1rem }
         .article-shares .share-entries { overflow-y:auto }
         .share-views { max-height:12rem; overflow-y:auto; font-variant-numeric:tabular-nums }
@@ -53,8 +55,8 @@
         @if ($article || $editing)
         @media print {
             body > :not(.workspace), .workspace > :not(main), .workspace > main > :not(.paper),
-            .paper > :not(article, #article-form), .paper > article > :not(.prose),
-            #article-form > :not(#visual-editor), #visual-editor > :not(.prose),
+            .paper > :not(article, #article-form), .paper > article > :not(.prose, footer),
+            #article-form > :not(#visual-editor), #visual-editor > :not(.prose, footer),
             #share-dialog, #format-menu, #block-grip, #blocks [data-resize-handle] { display:none !important }
 
             .workspace, .paper.article-layout, #article-form { display:block; min-height:0 }
@@ -233,6 +235,7 @@
                             </div>
                         </section>
                     @endif
+                    @include('knowledge.footer')
                 </article>
                 @if ($withShares)
                     <aside class="col-xl-4 mt-4 mt-xl-0" aria-labelledby="share-title-admin">

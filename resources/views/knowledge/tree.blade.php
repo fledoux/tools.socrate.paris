@@ -50,7 +50,7 @@
                     <i class="far fa-share-nodes small text-info" role="img" title="{{ $shareLabel }}" aria-label="{{ $shareLabel }}"></i>
                 @endif
                 @if ($isEditing)
-                    <i class="far fa-pen-to-square small text-warning-emphasis" role="img" title="{{ $statusLabel }}" aria-label="{{ $statusLabel }}"></i>
+                    <i class="far fa-pen-to-square small text-warning" role="img" title="{{ $statusLabel }}" aria-label="{{ $statusLabel }}"></i>
                 @elseif ($node->shared)
                     <i class="far fa-check small text-success" role="img" title="{{ $statusLabel }}" aria-label="{{ $statusLabel }}"></i>
                 @endif

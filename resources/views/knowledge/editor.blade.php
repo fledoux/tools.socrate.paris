@@ -39,12 +39,7 @@
         @endif
         <section id="article-options" @class(['card small p-3 mb-4 bg-body-tertiary d-xl-block', 'd-none' => !$errors->any()])>
             <h2 class="h6 mb-3">Préférences de l’article</h2>
-            <label class="d-block mb-3">Titre du menu <span class="text-body-secondary">(facultatif)</span>
-                <input type="text" name="menu_title" class="form-control" maxlength="60"
-                       value="{{ old('menu_title', $draft ? $draft->menu_title : $article?->menu_title) }}"
-                       placeholder="Par défaut, le titre de l’article">
-            </label>
-            <div class="row g-2 mb-3">
+            <div class="row g-2 mb-3 align-items-end">
                 @if (!$article && !$draft && $canPublish)
                     <label class="col-12">Espace
                         <select class="form-select" id="space" name="shared">
@@ -57,7 +52,7 @@
                 @else
                     <input type="hidden" id="space" value="{{ (int) $isShared }}">
                 @endif
-                <label class="col-12">Article parent
+                <label class="col-6">Article parent
                     <select id="parent" class="form-select" name="parent_id">
                         <option value="">À la racine</option>
                         @foreach ($nodes as $node)
@@ -67,7 +62,22 @@
                         @endforeach
                     </select>
                 </label>
+                <label class="col-6">Titre du menu <span class="text-body-secondary">(facultatif)</span>
+                    <input type="text" name="menu_title" class="form-control" maxlength="60"
+                           value="{{ old('menu_title', $draft ? $draft->menu_title : $article?->menu_title) }}"
+                           placeholder="Par défaut, le titre de l’article">
+                </label>
             </div>
+            @if ($canPublish && (!$article || $article->shared))
+                <fieldset id="dashboard-preference" class="mb-3" @unless ($isShared) hidden disabled @endunless>
+                    <input type="hidden" name="original_featured_on_dashboard" value="{{ old('original_featured_on_dashboard', (int) $article?->featured_on_dashboard) }}">
+                    <input type="hidden" name="featured_on_dashboard" value="0">
+                    <label class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" name="featured_on_dashboard" value="1" @checked(old('featured_on_dashboard', $draft?->featured_on_dashboard ?? $article?->featured_on_dashboard))>
+                        Mettre à la une sur le tableau de bord
+                    </label>
+                </fieldset>
+            @endif
             @if ($canPublish)
                 <fieldset id="readers" class="mb-3" @unless ($isShared) hidden disabled @endunless>
                     <legend class="fs-6 fw-semibold">Qui peut lire cet article ?</legend>
@@ -219,6 +229,8 @@
     }
     function updateSpace() {
         const shared = space.value === '1';
+        const dashboardPreference = document.getElementById('dashboard-preference');
+        if (dashboardPreference) dashboardPreference.hidden = dashboardPreference.disabled = !shared;
         document.querySelectorAll('#parent [data-space]').forEach(option => {
             option.hidden = option.disabled = option.dataset.space !== space.value;
             if (option.disabled && option.selected) document.getElementById('parent').value = '';

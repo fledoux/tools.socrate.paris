@@ -175,11 +175,8 @@ class ArticleShareTest extends TestCase
         $this->actingAsGuest()->get($link)->assertOk()->assertSeeText($article->title)
             ->assertSeeText($article->body)->assertDontSeeText($child->title)->assertDontSeeText('Modifier')
             ->assertSeeText('Cette documentation est la propriété du Groupe Socrate. Toute rediffusion est interdite.')
-            ->assertSeeTextInOrder([
-                'GROUPE SOCRATE', 'SASU au capital de', '3 000 000 €', 'Siège social · 91 AVENUE KLEBER, 75016 PARIS',
-                '933 527 020 RCS Paris', 'SIREN 933 527 020', 'SIRET 933 527 020 00012',
-                'TVA intracommunautaire FR79933527020', 'EUID FR7501.933527020',
-            ])
+            ->assertSeeTextInOrder(['GROUPE SOCRATE', 'Siège social au 91 AVENUE KLEBER, 75016 PARIS', 'SIRET 933 527 020 00012'])
+            ->assertDontSeeText(['SASU au capital de', 'RCS Paris', 'SIREN', 'TVA intracommunautaire', 'EUID'])
             ->assertDontSeeText('52 rue Montmartre')
             ->assertDontSee('client@example.org')->assertHeader('Referrer-Policy', 'no-referrer');
         $this->travel($hours ?? 8760)->hours();

@@ -34,15 +34,39 @@
                     </div>
                 </section>
             </div>
-            <div class="col-md-6 col-lg-4">
-                <section class="card">
-                    <div class="card-body p-4">
-                        <h2 class="h5"><i class="far fa-grid-2 me-2" aria-hidden="true"></i> Mes outils</h2>
-                        <p class="text-body-secondary">Retrouvez les outils du groupe, de votre agence et vos favoris.</p>
-                        <a class="btn btn-primary" href="{{ route('applications.index') }}">Mes outils</a>
-                    </div>
-                </section>
-            </div>
+            @if ($favoriteApplications->isNotEmpty())
+                <div class="col-md-6 col-lg-4">
+                    <section class="card">
+                        <div class="card-body p-4">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                                <h2 class="h5 mb-0"><i class="far fa-star me-2" aria-hidden="true"></i> Mes favoris</h2>
+                                <a class="small" href="{{ route('applications.index') }}#favorites">Gérer</a>
+                            </div>
+                            <div class="list-group list-group-flush">
+                                @foreach ($favoriteApplications as $favorite)
+                                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-2 px-1 py-1"
+                                       href="{{ $favorite->url }}" target="_blank" rel="noopener noreferrer">
+                                        @php($icon = $favorite->icon())
+                                        <i class="far fa-link flex-shrink-0 text-body-secondary text-center" style="width: 26px" aria-hidden="true" @if ($icon) hidden @endif></i>
+                                        @if ($icon)
+                                            <img width="26" height="26" class="flex-shrink-0 object-fit-contain"
+                                                 src="{{ $icon }}" alt="" referrerpolicy="no-referrer" onerror="this.hidden=true; this.previousElementSibling.hidden=false">
+                                        @endif
+                                        <span class="d-flex justify-content-center flex-shrink-0 text-body-secondary" style="width: 1.25em">
+                                            @if ($favorite->forced_favorite)
+                                                <i class="far fa-lock" title="Épinglé par l’administration" aria-label="Épinglé par l’administration"></i>
+                                            @endif
+                                        </span>
+                                        <span class="fw-medium text-break">{{ $favorite->name }}</span>
+                                        <i class="far fa-arrow-up-right-from-square ms-auto small text-body-secondary" aria-hidden="true"></i>
+                                        <span class="visually-hidden">Ouvrir dans un nouvel onglet</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            @endif
             <div class="col-md-6 col-lg-4">
                 <section class="card">
                     <div class="card-body p-4">
@@ -83,39 +107,18 @@
                     </section>
                 </div>
             @endif
-            @if ($favoriteApplications->isNotEmpty())
-                <div class="col-md-6 col-lg-4">
-                    <section class="card">
-                        <div class="card-body p-4">
-                            <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-                                <h2 class="h5 mb-0"><i class="far fa-star me-2" aria-hidden="true"></i> Mes favoris</h2>
-                                <a class="small" href="{{ route('applications.index') }}#favorites">Gérer</a>
-                            </div>
-                            <div class="list-group list-group-flush">
-                                @foreach ($favoriteApplications as $favorite)
-                                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-2 px-1 py-1"
-                                       href="{{ $favorite->url }}" target="_blank" rel="noopener noreferrer">
-                                        @php($icon = $favorite->icon())
-                                        <i class="far fa-link flex-shrink-0 text-body-secondary text-center" style="width: 26px" aria-hidden="true" @if ($icon) hidden @endif></i>
-                                        @if ($icon)
-                                            <img width="26" height="26" class="flex-shrink-0 object-fit-contain"
-                                                 src="{{ $icon }}" alt="" referrerpolicy="no-referrer" onerror="this.hidden=true; this.previousElementSibling.hidden=false">
-                                        @endif
-                                        <span class="d-flex justify-content-center flex-shrink-0 text-body-secondary" style="width: 1.25em">
-                                            @if ($favorite->forced_favorite)
-                                                <i class="far fa-lock" title="Épinglé par l’administration" aria-label="Épinglé par l’administration"></i>
-                                            @endif
-                                        </span>
-                                        <span class="fw-medium text-break">{{ $favorite->name }}</span>
-                                        <i class="far fa-arrow-up-right-from-square ms-auto small text-body-secondary" aria-hidden="true"></i>
-                                        <span class="visually-hidden">Ouvrir dans un nouvel onglet</span>
-                                    </a>
-                                @endforeach
-                            </div>
-                        </div>
-                    </section>
-                </div>
+            @if ($canManageFeatured || $featuredArticles->isNotEmpty())
+                @include('knowledge.featured')
             @endif
+             <div class="col-md-6 col-lg-4">
+                <section class="card">
+                    <div class="card-body p-4">
+                        <h2 class="h5"><i class="far fa-grid-2 me-2" aria-hidden="true"></i> Mes outils</h2>
+                        <p class="text-body-secondary">Retrouvez les outils du groupe, de votre agence et vos favoris.</p>
+                        <a class="btn btn-primary" href="{{ route('applications.index') }}">Mes outils</a>
+                    </div>
+                </section>
+            </div>
         </div>
     </main>
 </body>

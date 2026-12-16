@@ -21,12 +21,18 @@ class Article extends Model
         return [
             'shared' => 'boolean', 'archived' => 'boolean', 'ignore_parent_groups' => 'boolean',
             'external_sharing' => 'boolean', 'children_external_sharing' => 'boolean',
+            'featured_on_dashboard' => 'boolean',
         ];
     }
 
     public static function available(): bool
     {
         return once(fn (): bool => Schema::hasTable('articles'));
+    }
+
+    public static function supportsDashboard(): bool
+    {
+        return once(fn (): bool => Schema::hasColumn('articles', 'featured_on_dashboard'));
     }
 
     public static function visibleTo(User $user): Builder

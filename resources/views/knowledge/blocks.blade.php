@@ -9,6 +9,7 @@
     <p class="form-text" id="editor-status" role="status">Éditeur en attente du chargement des ressources locales.</p>
     <div id="editor-error" role="alert" class="text-danger"></div>
     <div id="blocks" class="prose"><h1 data-article-title>{{ old('title', $draft?->title ?? $article?->title) }}</h1>{!! \App\Models\Article::renderBody($source) !!}</div>
+    @include('knowledge.footer')
     <div id="table-actions" class="sticky-bottom bg-body border-top pt-2 pb-1" role="group" aria-label="Modifier le tableau" hidden>
         <select id="table-width" class="form-select form-select-sm d-inline-block w-auto align-middle mb-1" aria-label="Largeur du tableau">
             <option value="">Pleine largeur</option>

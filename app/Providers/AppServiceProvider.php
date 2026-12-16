@@ -61,7 +61,21 @@ class AppServiceProvider extends ServiceProvider
                 ->get()
                 ->keyBy('id');
 
-            $view->with('knowledgeAvailable', Article::available());
+            $knowledgeAvailable = Article::available();
+            $canManageFeatured = false;
+            $dashboardArticles = collect();
+            if ($knowledgeAvailable && Article::supportsDashboard()) {
+                $canManageFeatured = $user->can('publish', Article::class);
+                $articles = Article::visibleTo($user)->where('shared', true);
+                if (! $canManageFeatured) {
+                    $articles->where('featured_on_dashboard', true);
+                }
+                $dashboardArticles = $articles->orderBy('title')->orderBy('id')
+                    ->get(['id', 'title', 'parent_id', 'featured_on_dashboard'])->keyBy('id');
+            }
+
+            $view->with(compact('knowledgeAvailable', 'canManageFeatured', 'dashboardArticles'));
+            $view->with('featuredArticles', $dashboardArticles->where('featured_on_dashboard', true));
             $view->with('favoriteApplications', $ids->map(fn (int $id): ?Application => $favorites->get($id))->filter());
         });
 

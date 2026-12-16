@@ -63,4 +63,8 @@
             .prose a { color:#0645ad }
             .prose :is(h1,h2,h3,h4,h5,h6) { break-after:avoid }
             .prose :is(img,tr,pre) { break-inside:avoid }
+            footer.alert {
+                break-inside:avoid; --bs-alert-color:#111; --bs-alert-bg:transparent;
+                --bs-alert-border-color:#bbb
+            }
         }

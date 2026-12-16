@@ -10,7 +10,7 @@
 <div class="share-entries">
 @forelse ($shares as $share)
     @php($expired = $share->expires_at && $share->expires_at <= $now)
-    <div class="d-flex flex-wrap align-items-center gap-2 border-top small {{ $article ? 'py-3' : 'py-2' }}">
+    <div class="d-flex flex-wrap align-items-center gap-2 small py-2">
         <div class="flex-grow-1 text-break">
             <div class="alert alert-secondary p-2 mb-0">
                 @if (!$share->revoked_at && !$expired)
@@ -97,9 +97,7 @@
                         </li>
                     @endif
                 </ul>
-            </div>
-            <div @class([$article ? 'mt-2' : 'mt-1', 'alert alert-success p-2 mb-0' => $share->views > 0])>
-                <strong>{{ $share->views }} consultation{{ $share->views > 1 ? 's' : '' }}</strong>
+                <strong class="d-block {{ $article ? 'mt-2' : 'mt-1' }}">{{ $share->views }} consultation{{ $share->views > 1 ? 's' : '' }}</strong>
                 @if ($share->viewTimes->isNotEmpty())
                     <ul class="share-views {{ $article ? 'share-bullets list-unstyled' : 'ps-3' }} mb-0" aria-label="Consultations en heure de Paris">
                         @foreach ($share->viewTimes as $time)

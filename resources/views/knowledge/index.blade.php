@@ -42,6 +42,8 @@
         }
         .article-shares { min-width:0; scroll-margin-top:1rem }
         .article-shares .share-entries { overflow-y:auto }
+        .article-shares .share-entries:last-child { margin-bottom:.5rem }
+        .article-shares .share-entries .alert-secondary { --bs-alert-bg:rgba(var(--bs-body-color-rgb),.03) }
         .share-views { max-height:12rem; overflow-y:auto; font-variant-numeric:tabular-nums }
         .article-shares .share-bullets > li { display:flex; align-items:center; gap:.25rem }
         .article-shares .share-bullets .fa-circle-small {
@@ -267,7 +269,7 @@
                                 @include('knowledge.share-history')
                             @endif
                             @if ($activeCount)
-                                <div class="border-top py-2 small">
+                                <div class="mt-1 py-2 small">
                                     @if ($showHistory)
                                         <a href="{{ route('knowledge.show', ['article' => $article, 'history' => 0]) }}#share-history">Voir uniquement les liens actifs</a>
                                     @else

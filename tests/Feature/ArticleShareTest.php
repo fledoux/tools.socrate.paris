@@ -297,9 +297,10 @@ class ArticleShareTest extends TestCase
                 $viewedAt->copy()->timezone('Europe/Paris')->format('d/m/Y à H:i:s'),
             ])->assertSeeInOrder([
                 'alert alert-secondary', 'Envoyé le', 'Révoqué le',
-                'alert alert-success', '1 consultation', 'Consultations en heure de Paris',
+                '1 consultation', 'Consultations en heure de Paris',
                 'alert alert-danger', '2 tentatives après révocation', 'Tentatives refusées en heure de Paris',
-            ], false)->assertDontSeeText('Accès refusé · lien révoqué')->assertDontSeeText('sans horodatage disponible');
+            ], false)->assertDontSee('alert alert-success p-2 mb-0', false)
+                ->assertDontSeeText('Accès refusé · lien révoqué')->assertDontSeeText('sans horodatage disponible');
         }
     }
 

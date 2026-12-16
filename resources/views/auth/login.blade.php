@@ -11,7 +11,7 @@
 <body class="d-flex align-items-center min-vh-100 px-3 py-4 bg-body-tertiary">
     <main class="card w-100 m-auto p-4" style="max-width: 360px">
         <h1 class="h3 mb-3 fw-normal d-flex align-items-center gap-2">
-            <i class="far fa-lock" aria-hidden="true"></i>
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="22" height="22" alt="">
             Connexion
         </h1>
 

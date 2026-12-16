@@ -86,6 +86,7 @@ Route::middleware(['auth', 'can:manage-groups'])->prefix('administration/groupes
 Route::middleware('auth')->prefix('mes-applications')->name('applications.')->group(function (): void {
     Route::get('/', [ApplicationController::class, 'index'])->name('index');
     Route::get('/ajouter', [ApplicationController::class, 'form'])->name('create');
+    Route::get('/icone', [ApplicationController::class, 'icon'])->middleware('throttle:90,1,site-icons')->name('icon');
     Route::post('/', [ApplicationController::class, 'save'])->name('store');
     Route::get('/{application}/ouvrir', [ApplicationController::class, 'open'])->whereNumber('application')->can('view-application', 'application')->name('open');
     Route::get('/{application}/modifier', [ApplicationController::class, 'form'])->can('edit-application', 'application')->name('edit');

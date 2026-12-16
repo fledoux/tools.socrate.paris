@@ -130,7 +130,8 @@
                 $('#local-icon-option').prop('hidden', !hasLocalIcon);
                 $('#site-icon-hint').prop('hidden', hasLocalIcon);
                 const useLocalIcon = hasLocalIcon && $('[name=favicon]').is(':checked');
-                image.attr('src', useLocalIcon ? localIcons[url.hostname] : url.origin + '/favicon.ico').prop('hidden', false);
+                const siteIcon = @js(route('applications.icon')) + '?site=' + encodeURIComponent(url.origin);
+                image.attr('src', useLocalIcon ? localIcons[url.hostname] : siteIcon).prop('hidden', false);
             }
         } catch {}
     }

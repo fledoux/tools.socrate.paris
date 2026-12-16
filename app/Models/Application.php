@@ -94,9 +94,12 @@ class Application extends Model
             return null;
         }
 
-        $port = isset($url['port']) ? ':'.$url['port'] : '';
-        $siteIcon = "{$scheme}://{$host}{$port}/favicon.ico";
+        if ($this->favicon && ($local = self::localIcons()[$host] ?? null)) {
+            return $local;
+        }
 
-        return $this->favicon ? (self::localIcons()[$host] ?? $siteIcon) : $siteIcon;
+        $port = isset($url['port']) ? ':'.$url['port'] : '';
+
+        return route('applications.icon', ['site' => "{$scheme}://{$host}{$port}"]);
     }
 }

@@ -196,7 +196,7 @@ class ApplicationControllerTest extends TestCase
         $this->assertSame($gmail->logo, $gmail->icon());
         $gmail->logo = null;
         $gmail->favicon = false;
-        $this->assertSame('https://mail.google.com/favicon.ico', $gmail->icon());
+        $this->assertSame(route('applications.icon', ['site' => 'https://mail.google.com']), $gmail->icon());
         $gmail->url = null;
         $this->assertNull($gmail->icon());
     }
@@ -206,14 +206,15 @@ class ApplicationControllerTest extends TestCase
         $fields = ['name' => 'Recherche Google', 'url' => 'https://www.google.com/search?q=exemple#resultats'] + $this->fields();
         $this->actingAs(User::factory()->create())->post(route('applications.store'), $fields)->assertSessionHasNoErrors();
         $app = Application::where('name', 'Recherche Google')->firstOrFail();
-        $this->assertSame('https://www.google.com/favicon.ico', $app->icon());
+        $icon = route('applications.icon', ['site' => 'https://www.google.com']);
+        $this->assertSame($icon, $app->icon());
         $this->post(route('applications.favorite', $app))->assertRedirect();
         foreach (['applications.index', 'dashboard'] as $route) {
-            $this->get(route($route))->assertOk()->assertSee('src="https://www.google.com/favicon.ico"', false);
+            $this->get(route($route))->assertOk()->assertSee('src="'.$icon.'"', false);
         }
 
         $app->favicon = true;
-        $this->assertSame('https://www.google.com/favicon.ico', $app->icon());
+        $this->assertSame($icon, $app->icon());
     }
 
     public function test_removing_an_uploaded_logo_restores_the_site_icon(): void
@@ -224,10 +225,11 @@ class ApplicationControllerTest extends TestCase
         ] + $fields)->assertSessionHasNoErrors();
         $app = Application::where('name', 'Mon outil')->firstOrFail();
         $this->assertStringStartsWith('data:image/png;base64,', $app->icon());
-        $this->get(route('applications.index'))->assertDontSee('https://example.org:8443/favicon.ico');
+        $icon = route('applications.icon', ['site' => 'https://example.org:8443']);
+        $this->get(route('applications.index'))->assertDontSee($icon);
 
         $this->put(route('applications.update', $app), ['remove_logo' => 1] + $fields)->assertSessionHasNoErrors();
-        $this->assertSame('https://example.org:8443/favicon.ico', $app->refresh()->icon());
+        $this->assertSame($icon, $app->refresh()->icon());
     }
 
     public function test_dashboard_shows_only_accessible_favorites_in_the_users_order(): void
@@ -269,7 +271,7 @@ class ApplicationControllerTest extends TestCase
         $this->get(route('applications.admin.index'))->assertSeeText('Favori imposé');
         $this->assertDatabaseHas('application_audits', ['target_id' => $gmail->id, 'action' => 'pin']);
         $this->actingAs(User::factory()->create())->get(route('dashboard'))
-            ->assertSeeInOrder(['https://mail.google.com', 'https://mail.google.com/favicon.ico', 'fa-lock', 'Gmail', 'fa-arrow-up-right-from-square'], false);
+            ->assertSeeInOrder(['https://mail.google.com', route('applications.icon', ['site' => 'https://mail.google.com']), 'fa-lock', 'Gmail', 'fa-arrow-up-right-from-square'], false);
         $this->actingAs($user)->get(route('applications.index'))->assertDontSee(route('applications.favorite', $gmail), false)
             ->assertViewHas('favorites', fn ($ids): bool => $ids->values()->all() === [$gmail->id, $drive->id, $vault->id]);
         $this->get(route('dashboard'))->assertSeeInOrder(['https://mail.google.com', 'https://drive.google.com', 'https://vault52.socrate.paris'], false);

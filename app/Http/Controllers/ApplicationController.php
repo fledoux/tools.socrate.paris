@@ -7,8 +7,10 @@ use App\Models\Application;
 use App\Models\Article;
 use App\Models\Group;
 use App\Services\ApplicationAudit;
+use App\Services\SiteIcon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -31,6 +33,22 @@ class ApplicationController extends Controller
             'categories' => DB::table('application_categories')->orderBy('name')->pluck('name', 'id'),
             'agencies' => DB::table('agencies')->whereIn('id', Application::agencyIds($user))->pluck('name', 'id'),
             'decisions' => DB::table('application_decisions')->where('user_id', $user->id)->latest('id')->get(),
+        ]);
+    }
+
+    public function icon(Request $request, SiteIcon $icons): Response
+    {
+        $site = $request->query('site');
+        $icon = is_string($site) && strlen($site) <= 270 ? $icons->find($site) : null;
+        if (! $icon) {
+            return response('', 404);
+        }
+
+        return response($icon['body'], 200, [
+            'Content-Type' => $icon['type'],
+            'Content-Security-Policy' => "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=86400',
         ]);
     }
 

@@ -1,0 +1,24 @@
+Bundled license information:
+
+get-size/get-size.js:
+  /*!
+   * getSize v2.0.3
+   * measure size of elements
+   * MIT license
+   */
+
+outlayer/outlayer.js:
+  /*!
+   * Outlayer v2.1.1
+   * the brains and guts of a layout library
+   * MIT license
+   */
+
+masonry-layout/masonry.js:
+  /*!
+   * Masonry v4.2.2
+   * Cascading grid layout library
+   * https://masonry.desandro.com
+   * MIT License
+   * by David DeSandro
+   */

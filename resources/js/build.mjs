@@ -2,7 +2,7 @@ import './vendor-assets.mjs';
 import { build } from 'esbuild';
 
 await build({
-    entryPoints: ['resources/js/knowledge-editor.js', 'resources/js/knowledge-tree.js'],
+    entryPoints: ['resources/js/dashboard.js', 'resources/js/knowledge-editor.js', 'resources/js/knowledge-tree.js'],
     outdir: 'public/build',
     bundle: true,
     minify: true,

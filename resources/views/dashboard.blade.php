@@ -19,7 +19,7 @@
             <i class="far fa-circle-info fs-4 flex-shrink-0 me-2 text-primary" aria-hidden="true"></i>
             <p class="mb-0">Accédez aux outils internes du Groupe Socrate.</p>
         </div>
-        <div class="row g-4">
+        <div class="row g-4" id="dashboard-grid">
             <div class="col-md-6 col-lg-4">
                 <section class="card">
                     <div class="card-body p-4">
@@ -121,6 +121,8 @@
             </div>
         </div>
     </main>
+    @php($script = public_path('build/dashboard.js'))
+    <script type="module" src="{{ asset('build/dashboard.js') }}?v={{ is_file($script) ? filemtime($script) : 0 }}"></script>
 </body>
 
 </html>

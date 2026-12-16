@@ -17,6 +17,7 @@ class ExampleTest extends TestCase
             ->get('/')
             ->assertOk()
             ->assertViewIs('dashboard')
+            ->assertSeeInOrder(['id="dashboard-grid"', 'Signature Gmail', 'Mes outils', 'build/dashboard.js'], false)
             ->assertSeeText(config('app.name').' — Camille');
     }
 

@@ -87,12 +87,16 @@ class Application extends Model
             return $this->logo;
         }
 
-        if (! $this->favicon || ! $this->url) {
+        $url = parse_url($this->url ?? '');
+        $scheme = strtolower($url['scheme'] ?? '');
+        $host = strtolower($url['host'] ?? '');
+        if ($host === '' || ! in_array($scheme, ['http', 'https'], true) || isset($url['user'])) {
             return null;
         }
 
-        $host = strtolower(parse_url($this->url, PHP_URL_HOST));
+        $port = isset($url['port']) ? ':'.$url['port'] : '';
+        $siteIcon = "{$scheme}://{$host}{$port}/favicon.ico";
 
-        return self::localIcons()[$host] ?? null;
+        return $this->favicon ? (self::localIcons()[$host] ?? $siteIcon) : $siteIcon;
     }
 }

@@ -47,8 +47,9 @@
                 <label><input type="checkbox" name="remove_logo" value="1"> Retirer le logo</label>
             @endif
             <div>
-                <label><input type="checkbox" name="favicon" value="1" @checked(old('favicon', $errors->any() ? false : ($application->favicon)))>
-                    Utiliser l’icône locale si elle est disponible</label>
+                <small class="text-body-secondary" id="site-icon-hint">Sans logo personnalisé, l’icône du site est utilisée automatiquement.</small>
+                <label hidden id="local-icon-option"><input type="checkbox" name="favicon" value="1" @checked(old('favicon', $errors->any() ? false : ($application->favicon)))>
+                    Préférer l’icône locale à celle du site</label>
                 <img hidden id="preview" referrerpolicy="no-referrer" alt="" width="24" height="24">
             </div>
         </div>
@@ -119,15 +120,22 @@
     const localIcons = @js(\App\Models\Application::localIcons());
     function previewIcon() {
         const image = $('#preview').prop('hidden', true);
-        if (!$('[name=favicon]').is(':checked')) return;
+        $('#local-icon-option').prop('hidden', true);
+        $('#site-icon-hint').prop('hidden', false);
+        if ($('[name=logo]').val() || $('[name=remove_logo]:not(:checked)').length) return;
         try {
             const url = new URL($('[name=url]').val());
             if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
-                if (Object.hasOwn(localIcons, url.hostname)) image.attr('src', localIcons[url.hostname]).prop('hidden', false);
+                const hasLocalIcon = Object.hasOwn(localIcons, url.hostname);
+                $('#local-icon-option').prop('hidden', !hasLocalIcon);
+                $('#site-icon-hint').prop('hidden', hasLocalIcon);
+                const useLocalIcon = hasLocalIcon && $('[name=favicon]').is(':checked');
+                image.attr('src', useLocalIcon ? localIcons[url.hostname] : url.origin + '/favicon.ico').prop('hidden', false);
             }
         } catch {}
     }
-    $('[name=url], [name=favicon]').on('change', previewIcon);
+    $('#preview').on('error', function () { this.hidden = true; });
+    $('[name=url], [name=favicon], [name=logo], [name=remove_logo]').on('change', previewIcon);
     previewIcon();
 </script>
 @endpush

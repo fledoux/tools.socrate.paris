@@ -95,11 +95,11 @@
                                 @foreach ($favoriteApplications as $favorite)
                                     <a class="list-group-item list-group-item-action d-flex align-items-center gap-2 px-1 py-1"
                                        href="{{ $favorite->url }}" target="_blank" rel="noopener noreferrer">
-                                        @if ($icon = $favorite->icon())
+                                        @php($icon = $favorite->icon())
+                                        <i class="far fa-link flex-shrink-0 text-body-secondary text-center" style="width: 26px" aria-hidden="true" @if ($icon) hidden @endif></i>
+                                        @if ($icon)
                                             <img width="26" height="26" class="flex-shrink-0 object-fit-contain"
-                                                 src="{{ $icon }}" alt="" referrerpolicy="no-referrer" onerror="this.classList.add('invisible')">
-                                        @else
-                                            <i class="far fa-link flex-shrink-0 text-body-secondary text-center" style="width: 26px" aria-hidden="true"></i>
+                                                 src="{{ $icon }}" alt="" referrerpolicy="no-referrer" onerror="this.hidden=true; this.previousElementSibling.hidden=false">
                                         @endif
                                         <span class="d-flex justify-content-center flex-shrink-0 text-body-secondary" style="width: 1.25em">
                                             @if ($favorite->forced_favorite)

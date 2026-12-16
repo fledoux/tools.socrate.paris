@@ -57,10 +57,10 @@
                     <article class="card h-100 shadow-sm">
                         <div class="card-body d-flex flex-column">
                             <div class="d-flex gap-2 align-items-center">
-                                @if ($icon = $app->icon())
-                                    <img width="34" height="34" class="flex-shrink-0 object-fit-contain" src="{{ $icon }}" alt="" referrerpolicy="no-referrer" onerror="this.hidden=true">
-                                @else
-                                    <span class="rounded bg-primary-subtle text-primary-emphasis px-2 py-1">{{ mb_strtoupper(mb_substr($app->name, 0, 1)) }}</span>
+                                @php($icon = $app->icon())
+                                <span class="rounded bg-primary-subtle text-primary-emphasis px-2 py-1" @if ($icon) hidden @endif>{{ mb_strtoupper(mb_substr($app->name, 0, 1)) }}</span>
+                                @if ($icon)
+                                    <img width="34" height="34" class="flex-shrink-0 object-fit-contain" src="{{ $icon }}" alt="" referrerpolicy="no-referrer" onerror="this.hidden=true; this.previousElementSibling.hidden=false">
                                 @endif
                                 <h3 class="h6 text-break mb-0 me-auto">
                                     <a class="link-body-emphasis text-decoration-none" href="{{ $app->url }}" target="_blank" rel="noopener noreferrer">

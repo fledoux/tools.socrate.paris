@@ -64,8 +64,7 @@
                 </label>
                 <label class="col-6">Titre du menu <span class="text-body-secondary">(facultatif)</span>
                     <input type="text" name="menu_title" class="form-control" maxlength="60"
-                           value="{{ old('menu_title', $draft ? $draft->menu_title : $article?->menu_title) }}"
-                           placeholder="Par défaut, le titre de l’article">
+                           value="{{ old('menu_title', $draft ? $draft->menu_title : $article?->menu_title) }}">
                 </label>
             </div>
             @if ($canPublish && (!$article || $article->shared))

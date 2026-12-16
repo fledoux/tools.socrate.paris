@@ -57,10 +57,10 @@
                 @if ($node->shared)
                     <span class="tree-access small text-body-secondary">
                         @if ($lockTitle !== '')
-                            <i class="far fa-lock text-success" role="img"
+                            <i class="far fa-lock text-danger" role="img"
                                title="{{ $lockTitle }}" aria-label="{{ $lockTitle }}"></i>
                         @elseif ($node->ignore_parent_groups && $canPublish)
-                            <i class="far fa-lock-open" role="img" title="Accessible à tous les collaborateurs" aria-label="Accessible à tous les collaborateurs"></i>
+                            <i class="far fa-lock-open text-success" role="img" title="Accessible à tous les collaborateurs" aria-label="Accessible à tous les collaborateurs"></i>
                         @endif
                     </span>
                 @endif

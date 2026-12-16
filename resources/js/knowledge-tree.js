@@ -110,6 +110,26 @@ tree.addEventListener('pointerdown', event => {
     drag = { node: row.parentElement, pointer: event.pointerId, x: event.clientX, y: event.clientY };
 });
 
+function dropPosition(node, x, y, indent) {
+    const row = document.elementFromPoint(x, y)?.closest('.tree-row, [data-root]');
+    if (!row || !tree.contains(row)) return null;
+    const target = row.closest('[data-node]');
+    if (!target) return row.dataset.root === node.dataset.space ? { row, target: row, placement: 'root' } : null;
+    if (target.dataset.space !== node.dataset.space || (target !== node && node.contains(target))) return null;
+
+    const rect = row.getBoundingClientRect();
+    const ratio = (y - rect.top) / rect.height;
+    if (indent && (target === node || ratio < .28)) {
+        const previous = target.previousElementSibling;
+        if (previous && previous !== node) {
+            return { row: previous.querySelector('.tree-row'), target: previous, placement: 'inside' };
+        }
+    }
+    if (target === node) return null;
+    const placement = ratio < .28 ? 'before' : ratio > .72 && !indent ? 'after' : 'inside';
+    return { row, target, placement };
+}
+
 document.addEventListener('pointermove', event => {
     if (!drag || drag.pointer !== event.pointerId) return;
     const { node } = drag;
@@ -124,24 +144,19 @@ document.addEventListener('pointermove', event => {
     const bounds = library.getBoundingClientRect();
     if (y < bounds.top + 32) library.scrollTop -= 12;
     if (y > bounds.bottom - 32) library.scrollTop += 12;
-    const row = document.elementFromPoint(x, y)?.closest('.tree-row, [data-root]');
-    const previousRow = drag.row;
-    if (row !== previousRow) clearTimeout(drag.expandTimer);
+    const position = dropPosition(node, x, y, x - drag.x >= 20);
+    if (position && position.row === drag.row && position.placement === drag.placement) return;
+    clearTimeout(drag.expandTimer);
     drag.row?.removeAttribute('data-drop');
     drag.row = null;
-    if (!row || !tree.contains(row) || node.contains(row)) return;
-    const target = row.closest('[data-node]');
-    if ((target?.dataset.space ?? row.dataset.root) !== node.dataset.space) return;
-    const rect = row.getBoundingClientRect();
-    const ratio = (y - rect.top) / rect.height;
-    const placement = !target ? 'root' : ratio < .28 ? 'before' : ratio > .72 ? 'after' : 'inside';
+    if (!position) return;
+    const { row, placement } = position;
     const branch = row.querySelector('.branch[aria-expanded=false]');
-    if (placement !== 'inside') clearTimeout(drag.expandTimer);
-    if (branch && placement === 'inside' && (row !== previousRow || placement !== drag.placement)) {
+    if (branch && placement === 'inside') {
         drag.expandTimer = setTimeout(() => expand(branch, true), 650);
     }
     row.dataset.drop = placement;
-    Object.assign(drag, { row, target: target || row, placement });
+    Object.assign(drag, position);
 });
 
 function finish(drop) {
